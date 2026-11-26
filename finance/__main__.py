@@ -1,39 +1,41 @@
+import json
 import socket
 import threading
-import time
-import urllib.request
-import webbrowser
+from uuid import uuid4
 
 import uvicorn
 
-from .api import app
+from .instance import INSTANCE_HEADER, STATE, instance_lock, open_existing
 
 HOST = "127.0.0.1"
 
 
-def open_browser(port):
-    url = f"http://{HOST}:{port}"
-    for _ in range(100):
-        try:
-            with urllib.request.urlopen(url, timeout=0.5):
-                webbrowser.open(url)
-                return
-        except OSError:
-            time.sleep(0.1)
-
-
-def main():
-    with socket.socket() as listener:
-        listener.bind((HOST, 0))
-        port = listener.getsockname()[1]
-        print(f"Finance is starting at http://{HOST}:{port}")
-        threading.Thread(target=open_browser, args=(port,), daemon=True).start()
-        config = uvicorn.Config(app, host=HOST, port=port, access_log=False, proxy_headers=False)
-        try:
-            uvicorn.Server(config).run(sockets=[listener])
-        except KeyboardInterrupt:
-            # Ctrl+C is normal shutdown, including Uvicorn versions that re-raise it.
-            pass
+def main(*, state=STATE, app_factory=None):
+    with instance_lock(state) as owner:
+        if not owner:
+            if not open_existing(state):
+                print('Finance is already starting or stopping. Wait a moment and open it again.')
+            return
+        # Only the owner initializes the app and its startup maintenance.
+        if app_factory is None:
+            from .api import app
+        else:
+            app = app_factory()
+        identity = uuid4().hex
+        with socket.socket() as listener:
+            listener.bind((HOST, 0))
+            port = listener.getsockname()[1]
+            state.write_text(json.dumps({'port': port, 'identity': identity}), encoding='utf-8')
+            try:
+                print(f'Finance is starting at http://{HOST}:{port}')
+                threading.Thread(target=open_existing, args=(state,), daemon=True).start()
+                config = uvicorn.Config(app, host=HOST, port=port, access_log=False,
+                                        proxy_headers=False, headers=[(INSTANCE_HEADER, identity)])
+                uvicorn.Server(config).run(sockets=[listener])
+            except KeyboardInterrupt:
+                pass  # Ctrl+C is normal shutdown.
+            finally:
+                state.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

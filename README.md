@@ -34,6 +34,12 @@ Press **Ctrl+C** in the running console to stop the app. Saved data remains avai
 
 On macOS, the equivalent Python command is `.venv/bin/python -m finance`. To skip startup maintenance for one launch, run `APP_STARTUP_ENABLED=false bash "Start Finance.command"`. Both Apple Silicon and Intel use the same setup; create a fresh virtual environment on each computer.
 
+### Optional Windows browser bookmark
+
+Run `& .\.venv\Scripts\python.exe -m finance.windows_protocol install` in PowerShell once, then create a Chrome bookmark with the URL `personalfinance://open`. Allow Chrome's external-app prompt when opening it. It starts the app in its own console or opens the existing instance; repeated clicks do not repeat startup sync. Keep the console open and use Ctrl+C to stop. Restart an app that was already running before installing this update once to enable instance detection.
+
+Registration applies only to your Windows user and this checkout. Reinstall it after moving the folder; uninstall first from the old location with `& .\.venv\Scripts\python.exe -m finance.windows_protocol uninstall`. The handler accepts only the open action, without URL parameters. Normal desktop/taskbar shortcuts still work. This registration is optional and is not installed by setup or Git pull.
+
 ## Optional bank connections
 
 Set your own `PLAID_CLIENT_ID` and `PLAID_PRODUCTION_SECRET` in `.env`, enable `PLAID_LIVE_ENABLED=true` when ready, and complete setup under **Bank sync**. Production connections require the appropriate Plaid access; supported accounts and data vary by institution.
