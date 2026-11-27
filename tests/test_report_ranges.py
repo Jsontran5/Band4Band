@@ -85,3 +85,19 @@ class RangeReports(TestCase):
             script='const {reportDates}=require(process.argv[1]); console.log(JSON.stringify([reportDates("last-month","2024-03-31"),reportDates("last-quarter","2026-01-15"),reportDates("12-months","2026-01-15"),reportDates("quarter","2026-11-27")]));'
             values=json.loads(subprocess.check_output(['node','-e',script,str(Path(output)/'reportDates.js')],text=True))
             self.assertEqual(values,[{'start':'2024-02-01','end':'2024-02-29'},{'start':'2025-10-01','end':'2025-12-31'},{'start':'2025-02-01','end':'2026-01-15'},{'start':'2026-10-01','end':'2026-11-27'}])
+
+    def test_shared_period_bounds_match_ledger_and_history_inclusively(self):
+        root=Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as output:
+            subprocess.run(['node',str(root/'node_modules/typescript/bin/tsc'),str(root/'frontend/reportDates.ts'),'--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',output],check=True,capture_output=True)
+            script='''const {reportingBounds,reportingCaption,dateInPeriod}=require(process.argv[1]);
+const custom={period:'custom',start:'2024-01-15',end:'2024-03-01'};
+const b=reportingBounds(custom,'2026-11','2026-11-27');
+console.log(JSON.stringify({b,include:['2024-01-14','2024-01-15','2024-02-29','2024-03-01','2024-03-02'].map(d=>dateInPeriod(d,b)),leap:reportingBounds({...custom,period:'month'},'2024-02','2026-11-27'),all:reportingBounds({...custom,period:'all'},'2026-11','2026-11-27'),caption:reportingCaption({...custom,period:'all'},'2026-11','2026-11-27'),saved:custom}));'''
+            result=json.loads(subprocess.check_output(['node','-e',script,str(Path(output)/'reportDates.js')],text=True))
+            self.assertEqual(result['include'],[False,True,True,True,False])
+            self.assertEqual(result['b'],{'start':'2024-01-15','end':'2024-03-01'})
+            self.assertEqual(result['leap'],{'start':'2024-02-01','end':'2024-02-29'})
+            self.assertEqual(result['all'],{'end':'2026-11-27'})
+            self.assertEqual(result['caption'],'All saved history')
+            self.assertEqual(result['saved'],{'period':'custom','start':'2024-01-15','end':'2024-03-01'})

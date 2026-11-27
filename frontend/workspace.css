@@ -137,7 +137,7 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 }
 .account-picker-trigger .glyph { width: 14px; height: 14px; }
 .account-picker-trigger:hover, .account-picker-trigger[data-open] { background: var(--active); border-color: var(--control-line); }
-.account-options, .month-picker-panel {
+.account-options, .month-picker-panel, .reporting-period-panel {
   gap: 12px;
   padding: 16px;
   border: 1px solid var(--control-line);
@@ -174,6 +174,13 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 .month-picker-caption small { font-size: .75rem; font-weight: 560; }
 .month-picker-caption strong { font-size: .92rem; font-weight: 600; }
 .month-picker-panel { width: min(256px, calc(100vw - 24px)); max-width: none; padding: 12px; gap: 8px; }
+.reporting-period-trigger { max-width:min(26rem,100%); }
+.reporting-period-trigger strong { white-space:normal; overflow-wrap:anywhere; }
+.reporting-period-panel { width:min(360px,calc(100vw - 24px)); max-width:none; max-height:calc(100dvh - 32px); overflow:auto; }
+.reporting-period-panel form { display:grid; gap:.8rem; min-width:0; }
+.reporting-period-panel label { display:grid; gap:.3rem; min-width:0; }
+.reporting-period-panel input, .reporting-period-panel select { width:100%; min-width:0; }
+.reporting-period-panel .inline-actions { justify-content:flex-end; }
 .month-picker-panel [data-slot="popover-title"] { font-size: .82rem; color: var(--muted); }
 .month-picker-year { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .month-picker-year strong { font-size: 1.5rem; font-weight: 710; line-height: 1; }

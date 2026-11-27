@@ -4,6 +4,7 @@ import { Icon } from './icons'
 import { groupedAccounts, type GroupAccount } from './accounts'
 import { BankingHistory, SnapshotGuide } from './BankingHistory'
 import { recordedHistory } from './recordedHistory'
+import {dateInPeriod,type DateBounds} from './reportDates'
 
 type Money = (value: number, currency?: string) => string
 type Request = <T>(path: string, method?: string, body?: object, signal?: AbortSignal) => Promise<T>
@@ -15,8 +16,8 @@ export type HistoryPoint = {
 }
 type Account = GroupAccount & { id: number; name: string; currency: string; include_in_net_worth: number; balance_minor: number | null }
 
-export function Chart({ history, money, currency = 'USD', label = 'Recorded net worth', estimated = false }: {
-  history: ChartPoint[]; money: Money; currency?: string; label?: string; estimated?: boolean
+export function Chart({ history, money, currency = 'USD', label = 'Recorded net worth', estimated = false, periodBounds }: {
+  history: ChartPoint[]; money: Money; currency?: string; label?: string; estimated?: boolean; periodBounds?: DateBounds
 }) {
   const [range, setRange] = useState(0)
   const gradient = useId().replaceAll(':', '')
@@ -27,7 +28,7 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
   cutoff.setMonth(cutoff.getMonth() - range)
   const lastDay = new Date(cutoff.getFullYear(), cutoff.getMonth() + 1, 0).getDate()
   cutoff.setDate(Math.min(day, lastDay))
-  const filtered = history.filter(point => !range || new Date(point.date + 'T00:00:00') >= cutoff)
+  const filtered = history.filter(point => periodBounds ? dateInPeriod(point.date,periodBounds) : !range || new Date(point.date + 'T00:00:00') >= cutoff)
   const points: ChartPoint[] = []
   for (const point of filtered) {
     const previous = points.at(-1)
@@ -59,10 +60,10 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
   const missing = points.filter(point => point.value_minor === null).length
   return <div className={'balance-chart' + (estimated ? ' estimated-chart' : '') + (values.length === 1 ? ' single-observation' : '')}>
     <div className="history-legend"><span className={estimated ? 'estimated-line-sample' : 'snapshot-line-sample'} />{estimated ? 'Dashed line · Estimated banking balances' : 'Snapshots · Recorded account balances'}</div>
-    <div className="range" aria-label={label + ' period'}>
+    {!periodBounds&&<div className="range" aria-label={label + ' period'}>
       {[[1, '1M'], [3, '3M'], [6, '6M'], [12, '1Y'], [0, 'All']].map(([value, text]) =>
         <button key={value} aria-pressed={range === value} onClick={() => setRange(Number(value))}>{text}</button>)}
-    </div>
+    </div>}
     {values.length === 1 ? <div className="history-start" data-history-start><span className="history-start-dot" aria-hidden="true" /><div><h3>{estimated ? 'One banking estimate available' : 'History tracking started'}</h3>
       <p>{money(values[0], currency)} · {points.find(point => point.value_minor !== null)?.date}</p><small>{estimated ? 'More transaction coverage is needed for a historical line.' : 'One recorded day so far. Add a balance observation on another day to build your history.'}</small></div></div> : values.length > 0 ? <>
       <div className="plot">
@@ -94,9 +95,9 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
   </div>
 }
 
-export function NetWorth({ accounts, history, mode, request, money, onStart, onSelectionChange, workspaceLabel, revision, onUpdateSnapshots, unified = false }: {
+export function NetWorth({ accounts, history, mode, request, money, onStart, onSelectionChange, workspaceLabel, revision, onUpdateSnapshots, unified = false, periodBounds }: {
   accounts: Account[]; history: HistoryPoint[]; mode: 'personal' | 'sandbox'; workspaceLabel?: string; request: Request; money: Money; onStart: () => void;
-  onSelectionChange: (ids: number[] | null) => void; revision: number; onUpdateSnapshots: () => void; unified?: boolean
+  onSelectionChange: (ids: number[] | null) => void; revision: number; onUpdateSnapshots: () => void; unified?: boolean; periodBounds?: DateBounds
 }) {
   const [chartMode, setChartMode] = useState('net')
   const [historyView, setHistoryView] = useState('snapshots')
@@ -203,7 +204,7 @@ export function NetWorth({ accounts, history, mode, request, money, onStart, onS
     {excluded !== null && selected.length > 0 && <div className="net-worth-history">
       <div className="segmented history-switch" aria-label="Balance history source"><button aria-pressed={historyView === 'snapshots'} onClick={() => setHistoryView('snapshots')}>Snapshots</button>
         <button disabled={mode === 'personal'} data-help="Estimate past banking balances from saved transactions. Investments and loans are excluded. Manual accounts use recorded balances." aria-pressed={historyView === 'estimates'} onClick={() => setHistoryView('estimates')}>Banking estimates</button></div>
-      {historyView === 'snapshots' ? <Chart history={points} money={money} label={'Recorded ' + (chartMode === 'net' ? 'net worth' : chartMode)} /> : <BankingHistory ids={selected.map(account => account.id)} measure={chartMode} request={request} money={money} revision={revision} renderChart={(points, title) => <Chart history={points} money={money} estimated label={title} />} />}
+      {historyView === 'snapshots' ? <Chart periodBounds={periodBounds} history={points} money={money} label={'Recorded ' + (chartMode === 'net' ? 'net worth' : chartMode)} /> : <BankingHistory ids={selected.map(account => account.id)} measure={chartMode} request={request} money={money} revision={revision} renderChart={(points, title) => <Chart periodBounds={periodBounds} history={points} money={money} estimated label={title} />} />}
       <SnapshotGuide manual={mode === 'personal'} open={onUpdateSnapshots} />
     </div>}
   </section>

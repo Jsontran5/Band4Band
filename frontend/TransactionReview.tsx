@@ -1,8 +1,9 @@
 import { trapDialogFocus } from './dialogFocus'
 import { useEffect, useRef, useState } from 'react'
+import {dateInPeriod,type DateBounds} from './reportDates'
 
 type Kind = 'expense' | 'income' | 'refund' | 'transfer' | 'investment'
-type Tx = { id: number; merchant: string; source_merchant?: string; kind: Kind; account_id: number; category_id: number | null }
+type Tx = { id: number; merchant: string; source_merchant?: string; kind: Kind; account_id: number; category_id: number | null; date?:string }
 type Category = { id: number; name: string; kind: string; archived?:number }
 type Request = <T>(path: string, method?: string, body?: object, signal?: AbortSignal) => Promise<T>
 type Rule = { id: number; merchant: string; kind: Kind; category_id: number | null; account_id: string | null; active: number }
@@ -11,11 +12,11 @@ type Batch = { ids: number[]; action: { operation: string; kind?: Kind; category
 type Preview = { preview_token: string; matched: number; applicable: number; rows: { id: number; merchant: string; date: string; account_name: string; kind: string; skip_reason: string | null }[] }
 const labels: Record<Kind, string> = { expense: 'Expense', income: 'Income', refund: 'Refund', transfer: 'Transfer', investment: 'Investment activity' }
 
-export function TransactionReview<T extends Tx>({ path, request, transactions, categories, accounts, selected, setSelected, pageIds, matchingIds, filter, setFilter, onStatuses, onHistory, allDates, setAllDates, complete }: {
+export function TransactionReview<T extends Tx>({ path, request, transactions, categories, accounts, selected, setSelected, pageIds, matchingIds, filter, setFilter, onStatuses, onHistory, allDates, setAllDates, complete, periodManaged=false,periodBounds }: {
   path: string; request: Request; transactions: Tx[]; categories: Category[]; accounts: { id: number; name: string }[];
   selected: number[]; setSelected: (ids: number[]) => void; pageIds: number[]; matchingIds: number[];
   filter: string; setFilter: (filter: string) => void; onStatuses: (values: Record<number, string>) => void; onHistory: (rows: T[]) => void;
-  allDates: boolean; setAllDates: (all: boolean) => void; complete: (message: string) => void
+  allDates: boolean; setAllDates: (all: boolean) => void; complete: (message: string) => void; periodManaged?:boolean;periodBounds?:DateBounds
 }) {
   const [data, setData] = useState<ReviewData>()
   const [error, setError] = useState('')
@@ -57,11 +58,11 @@ export function TransactionReview<T extends Tx>({ path, request, transactions, c
     return { ids: operation === 'rule' ? [] : selected, action }
   }
   const statuses = new Map(data?.rows.map(row => [row.id, row.review_status]))
-  const needsReview = (allDates ? data?.items ?? [] : transactions).filter(tx => statuses.get(tx.id) === 'needs_review').length
+  const needsReview = (allDates ? data?.items ?? [] : transactions).filter(tx => (!periodBounds||!tx.date||dateInPeriod(tx.date,periodBounds))&&statuses.get(tx.id) === 'needs_review').length
   return <div className="transaction-review">
     <div className="review-heading"><label>Review view<select aria-label="Review filter" value={filter} disabled={!data} onChange={event => setFilter(event.target.value)}>
-      <option value="all">All activity</option><option value="needs_review">Needs review ({needsReview}{allDates ? ' across all dates' : ' this month'})</option><option value="uncategorized">Uncategorized</option><option value="reviewed">Reviewed</option>
-    </select></label><label>Date scope<select aria-label="Review date scope" value={allDates ? 'all' : 'month'} disabled={!data} onChange={event => setAllDates(event.target.value === 'all')}><option value="month">Reporting month</option><option value="all">All saved dates</option></select></label><button className="secondary small" disabled={!data} onClick={() => start('rule')}>New merchant rule</button></div>
+      <option value="all">All activity</option><option value="needs_review">Needs review ({needsReview}{periodManaged ? ' in selected period' : allDates ? ' across all dates' : ' this month'})</option><option value="uncategorized">Uncategorized</option><option value="reviewed">Reviewed</option>
+    </select></label>{!periodManaged&&<label>Date scope<select aria-label="Review date scope" value={allDates ? 'all' : 'month'} disabled={!data} onChange={event => setAllDates(event.target.value === 'all')}><option value="month">Reporting month</option><option value="all">All saved dates</option></select></label>}{periodManaged&&<small>Dates follow the header reporting period.</small>}<button className="secondary small" disabled={!data} onClick={() => start('rule')}>New merchant rule</button></div>
     <details className="review-help"><summary>How review works</summary><p className="analytics-note">Backfills do not require reviewing every purchase. Needs review contains ambiguous credits and entries you flag. Uncategorized is separate. Flagging a purchase does not remove it from spending.</p></details>
     {error && <p className="notice" role="alert">{error}{!data && <button className="secondary small" onClick={() => setAttempt(value => value + 1)}>Retry</button>}</p>}
     {data && <div className="review-selection"><div className="inline-actions"><button className="secondary small" onClick={() => setSelected([...new Set([...selected, ...pageIds])])} disabled={!pageIds.length}>Select page</button>

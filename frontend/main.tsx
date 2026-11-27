@@ -29,6 +29,8 @@ import { BudgetWorkspace } from './BudgetWorkspace'
 import { TransactionFlow, type Flow } from './TransactionFlow'
 import { FinanceMeter } from './FinanceMeter'
 import { MonthPicker } from './MonthPicker'
+import {ReportingPeriod} from './ReportingPeriod'
+import {reportDates,reportingBounds,reportingCaption,dateInPeriod} from './reportDates'
 import './styles.css'
 import './interface.css'
 import './workspace.css'
@@ -180,13 +182,13 @@ function EntryForm({ data, state, save, remove, busy }: {
 
 function CashFlow({ data, month, drill }: { data: Overview; month: string; drill: (ids: number[], label: string) => void }) {
   const [includePending,setIncludePending]=useState(true)
-  const entries=data.transactions.filter(tx=>tx.date.slice(0,7)===data.spending.month&&Number(tx.date.slice(8))<=data.spending.through_day&&tx.currency==='USD'&&!tx.needs_review&&!tx.transfer_pair_id&&['income','expense','refund'].includes(tx.kind))
+  const entries=data.transactions.filter(tx=>(data.spending.is_range?tx.date>=data.spending.range_start!&&tx.date<=data.spending.range_end!:tx.date.slice(0,7)===data.spending.month&&Number(tx.date.slice(8))<=data.spending.through_day)&&tx.currency==='USD'&&!tx.needs_review&&!tx.transfer_pair_id&&['income','expense','refund'].includes(tx.kind))
   const eligible=entries.filter(tx=>includePending||!tx.pending)
   const pending=entries.filter(tx=>tx.pending)
   const pendingIncome=pending.filter(tx=>tx.kind==='income').reduce((s,tx)=>s+tx.amount_minor,0)
   const pendingSpending=pending.filter(tx=>tx.kind!=='income').reduce((s,tx)=>s+tx.amount_minor*(tx.kind==='refund'?-1:1),0)
-  const income=data.income_minor+(includePending?pendingIncome:0)
-  const spending=data.spending_minor+(includePending?pendingSpending:0)
+  const income=eligible.filter(tx=>tx.kind==='income').reduce((sum,tx)=>sum+tx.amount_minor,0)
+  const spending=eligible.filter(tx=>tx.kind!=='income').reduce((sum,tx)=>sum+tx.amount_minor*(tx.kind==='refund'?-1:1),0)
   const total=income-spending
   const magnitude=Math.max(income,Math.abs(spending),1)
   return <section className="card cashflow" aria-labelledby="cashflow-title">
@@ -194,10 +196,10 @@ function CashFlow({ data, month, drill }: { data: Overview; month: string; drill
     <label className="cashflow-scope"><span className="sr-only">Cash flow activity</span><select aria-label="Cash flow activity" value={includePending?'all':'posted'} onChange={e=>setIncludePending(e.target.value==='all')}><option value="all">Posted + pending</option><option value="posted">Posted only</option></select></label>
     <button className={'cashflow-total cashflow-value numeric '+(total<0?'negative':total>0?'positive':'')} data-help="Income minus spending for the selected activity status. Pending entries are provisional; they do not become budget funding." onClick={()=>drill(eligible.map(tx=>tx.id),'Cash flow · '+month)}>{money(total)}<small>View transactions →</small></button>
     <div className="cashflow-bars">
-      <button className="flow-income cashflow-drill" onClick={()=>drill(eligible.filter(tx=>tx.kind==='income').map(tx=>tx.id),'Income · '+month)}><div><span><Icon name="income" /> Income</span><strong className="numeric">{money(income)}</strong></div><FinanceMeter label="Income relative to the larger monthly total" max={magnitude} value={income}/></button>
-      <button className="flow-spending cashflow-drill" onClick={()=>drill(eligible.filter(tx=>tx.kind!=='income').map(tx=>tx.id),'Spending · '+month)}><div><span><Icon name="expense" /> Spending</span><strong className="numeric">{money(spending)}</strong></div><FinanceMeter label="Net spending relative to the larger monthly total" max={magnitude} value={Math.abs(spending)}/></button>
+      <button className="flow-income cashflow-drill" onClick={()=>drill(eligible.filter(tx=>tx.kind==='income').map(tx=>tx.id),'Income · '+month)}><div><span><Icon name="income" /> Income</span><strong className="numeric">{money(income)}</strong></div><FinanceMeter label="Income relative to the larger period total" max={magnitude} value={income}/></button>
+      <button className="flow-spending cashflow-drill" onClick={()=>drill(eligible.filter(tx=>tx.kind!=='income').map(tx=>tx.id),'Spending · '+month)}><div><span><Icon name="expense" /> Spending</span><strong className="numeric">{money(spending)}</strong></div><FinanceMeter label="Net spending relative to the larger period total" max={magnitude} value={Math.abs(spending)}/></button>
     </div>
-    <details className="metric-note"><summary>Posted and pending breakdown</summary><p>Posted cash flow: {money(data.cash_flow_minor)}. Pending income: {money(pendingIncome)}. Pending net spending: {money(pendingSpending)}. Pending amounts may change; pending income is not assignable budget cash.</p>{!!pending.length&&<button className="secondary small" onClick={()=>drill(pending.map(tx=>tx.id),'Pending cash flow activity · '+month)}>View pending transactions</button>}</details>
+    <details className="metric-note"><summary>Posted and pending breakdown</summary><p>Posted cash flow: {money(entries.filter(tx=>!tx.pending).reduce((sum,tx)=>sum+tx.amount_minor*(tx.kind==='expense'?-1:1),0))}. Pending income: {money(pendingIncome)}. Pending net spending: {money(pendingSpending)}. Pending amounts may change; pending income is not assignable budget cash.</p>{!!pending.length&&<button className="secondary small" onClick={()=>drill(pending.map(tx=>tx.id),'Pending cash flow activity · '+month)}>View pending transactions</button>}</details>
   </section>
 }
 
@@ -289,6 +291,12 @@ function App() {
   const [postingFilter, setPostingFilter] = useState('all')
   const [sortOrder, setSortOrder] = useState('newest')
   const [reportFilters, setReportFilters] = useState<ReportFilters>(defaultReportFilters)
+  const sharedBounds=reportingBounds(reportFilters,month,today())
+  const sharedCaption=reportingCaption(reportFilters,month,today())
+  const rangeActive=reportFilters.period!=='month'
+  const [overviewReports,setOverviewReports]=useState<{key:string;spending:SpendingReport;cashflow:SpendingReport}>()
+  const [periodError,setPeriodError]=useState('')
+
   const [drillOrigin, setDrillOrigin] = useState<Page>('Spending')
   const [transactionPage, setTransactionPage] = useState(0)
   const [drilldown, setDrilldown] = useState<{ ids: number[]; label: string } | null>(null)
@@ -299,12 +307,15 @@ function App() {
   const [reviewMessage, setReviewMessage] = useState('')
   const [allReviewDates, setAllReviewDates] = useState(false)
   const [reviewHistory, setReviewHistory] = useState<Transaction[]>([])
+  const [reviewHistoryLoaded,setReviewHistoryLoaded]=useState(false)
+  const receiveHistory=useCallback((rows:Transaction[])=>{setReviewHistory(rows);setReviewHistoryLoaded(true)},[])
   const [transferFocus, setTransferFocus] = useState<number | null>(null)
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [formError, setFormError] = useState('')
   const [revision, setRevision] = useState(0)
+  const periodKey=JSON.stringify([mode,scenario,month,reportFilters.period,reportFilters.start,reportFilters.end,revision])
   const [theme, setTheme] = useState<Theme>('dark')
   const [themePending, setThemePending] = useState(true)
   const [themeError, setThemeError] = useState('')
@@ -317,7 +328,7 @@ function App() {
   useEffect(() => { window.scrollTo(0, 0) }, [page])
   useEffect(() => { setDrilldown(null) }, [month, mode, scenario])
   useEffect(() => { setSelectedTransactions([]); setTransactionPage(0) }, [month, mode, search, accountFilter, categoryFilter, reviewFilter, drilldown, allReviewDates, kindFilter, postingFilter, sortOrder])
-  useEffect(() => { setReviewFilter('all'); setReviewStatuses({}); setReviewMessage(''); setAllReviewDates(false); setReviewHistory([]); setSelectedTransactions([]); setTransactionPage(0) }, [month, mode, scenario])
+  useEffect(() => { setReviewFilter('all'); setReviewStatuses({}); setReviewMessage(''); setAllReviewDates(false); setReviewHistory([]); setReviewHistoryLoaded(false); setSelectedTransactions([]); setTransactionPage(0) }, [month, mode, scenario])
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -344,6 +355,20 @@ function App() {
   }, [])
 
   useEffect(() => { setReportFilters(defaultReportFilters); setKindFilter('all'); setPostingFilter('all'); setSortOrder('newest') }, [mode, scenario])
+
+  useEffect(()=>{
+    if(!mode||page!=='Overview'||!rangeActive)return
+    const controller=new AbortController()
+    setPeriodError('')
+    const params=new URLSearchParams({month,status:'all'})
+    if(reportFilters.period==='all')params.set('all_time','true')
+    else {const dates=reportDates(reportFilters.period,today())??{start:reportFilters.start,end:reportFilters.end};params.set('start',dates.start);params.set('end',dates.end)}
+    const prefix=synced?previewPath:''
+    Promise.all(['spending','cashflow'].map(measure=>request<SpendingReport>(prefix+'/analytics?'+params+'&measure='+measure,'GET',undefined,controller.signal)))
+      .then(([spending,cashflow])=>{if(!controller.signal.aborted)setOverviewReports({key:periodKey,spending,cashflow})})
+      .catch(error=>{if(!controller.signal.aborted)setPeriodError(error.message)})
+    return ()=>controller.abort()
+  },[page,mode,periodKey,request])
 
   async function changeMode(next: Mode) {
     if (next === mode) return
@@ -471,6 +496,7 @@ function App() {
   }
 
   function filterCategory(id: number) {
+    setReportFilters(current=>({...current,period:'month'}))
     setAllReviewDates(false)
     setReviewFilter('all')
     setDrilldown(null)
@@ -511,6 +537,8 @@ function App() {
 
   const activeMonth = new Date(month + '-02T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
   const ready = data && loadedMonth === mode + scenario + month ? data : undefined
+  const overviewView=rangeActive?(ready&&overviewReports?.key===periodKey?{...ready,transactions:overviewReports.cashflow.transactions??[],spending:overviewReports.spending,spending_preview:overviewReports.spending}:undefined):ready
+
   const budgetRows = ready?.budgets.filter(budget => budget.limit_minor !== null).slice(0, 4) ?? []
   const editTransaction = (entry: Transaction) => {
     if (entry.manual_source) {
@@ -530,11 +558,13 @@ function App() {
   const drillSpending = (ids: number[], label: string, origin: Page = 'Spending', rows?: Transaction[]) => {
     setDrillOrigin(origin); setKindFilter('all'); setPostingFilter('all'); setSortOrder('newest')
     setAllReviewDates(Boolean(rows))
-    if (rows) setReviewHistory(rows)
+    if (rows) receiveHistory(rows)
+    if(origin==='Budgets'&&rangeActive)setReportFilters(previous=>({...previous,period:'month'}))
     setReviewFilter('all')
     setDrilldown({ ids, label }); setCategoryFilter(0); setAccountFilter(0); setSearch(''); setTransactionPage(0); setPage('Transactions')
   }
-  const entries = (allReviewDates ? reviewHistory : ready?.transactions)?.filter(tx => (!categoryFilter || tx.category_id === categoryFilter) &&
+  const ledgerUsesHistory=allReviewDates||rangeActive
+  const entries = (ledgerUsesHistory ? reviewHistory : ready?.transactions)?.filter(tx => dateInPeriod(tx.date,sharedBounds) && (!categoryFilter || tx.category_id === categoryFilter) &&
     (reviewFilter === 'all' || (reviewFilter === 'uncategorized' ? !tx.transfer_pair_id && tx.category_id === null && ['expense', 'income', 'refund'].includes(tx.kind) : reviewStatuses[tx.id] === reviewFilter)) &&
     (!drilldown || drilldown.ids.includes(tx.id)) &&
     (kindFilter === 'all' || (tx.transfer_pair_id ? 'transfer' : tx.kind) === kindFilter) &&
@@ -551,7 +581,7 @@ function App() {
     ? 'No spending transactions have been saved for this account. Its balance is tracked separately.' +
       (filteredAccount.provider_type === 'investment' ? ' See Investments for holdings and investment activity.' :
         filteredAccount.provider_type === 'loan' ? ' Expand Debt details on Accounts for supported loan terms.' : ' Availability varies by account and institution.')
-    : allReviewDates ? 'No saved transactions match these filters.' : 'No transactions match this month and these filters. Try another month or clear the filters.'
+    : ledgerUsesHistory ? 'No saved transactions match this reporting period and these filters.' : 'No transactions match this month and these filters. Try another month or clear the filters.'
 
   return <div className="shell">
     <a className="skip-link" href="#main-content">Skip to content</a>
@@ -586,7 +616,7 @@ function App() {
         </div>
         <div className="toolbar">
           <PageHelp page={page} />
-          {page !== 'Accounts' && page !== 'Backup & restore' && page !== 'Investments' && (page !== 'Spending' || reportFilters.period === 'month') && <MonthPicker label="Reporting month" value={month} disabled={page === 'Transactions' && allReviewDates} onChange={setMonth} />}
+          {page==='Budgets'?<MonthPicker label="Budget month" value={month} onChange={setMonth}/>:['Overview','Spending','Transactions','Investments'].includes(page)&&<ReportingPeriod value={reportFilters} month={month} today={today()} onChange={(selection,nextMonth)=>{setReportFilters(previous=>({...previous,...selection}));if(selection.period==='month')setMonth(nextMonth);setDrilldown(null);setAllReviewDates(false);setSelectedTransactions([]);setTransactionPage(0)}}/>}
           {unified && page === 'Transactions' && <button className="primary with-icon" onClick={quickAdd}><Icon name="plus" />Add manual transaction</button>}
           {page === 'Backup & restore' || page === 'Investments' ? null : synced ? page !== 'Bank sync' && <button className="secondary with-icon" onClick={() => setPage('Bank sync')}><Icon name="connection" />Bank sync</button>
             : <button className="primary with-icon" disabled={!data} onClick={quickAdd}><Icon name="plus" />Add transaction</button>}
@@ -604,19 +634,19 @@ function App() {
       {ready && page === 'Overview' && <>
         <div className="overview-grid">
           <div className="overview-balances">
-            <NetWorth unified={unified} workspaceLabel={mode === 'live' ? 'Live' : mode === 'sandbox' ? 'Sandbox' : 'Manual'} key={mode + scenario} accounts={ready.accounts} history={ready.history} mode={synced ? 'sandbox' : 'personal'}
+            <NetWorth periodBounds={sharedBounds} unified={unified} workspaceLabel={mode === 'live' ? 'Live' : mode === 'sandbox' ? 'Sandbox' : 'Manual'} key={mode + scenario} accounts={ready.accounts} history={ready.history} mode={synced ? 'sandbox' : 'personal'}
               request={request} money={money} revision={revision} onUpdateSnapshots={() => setPage(synced ? 'Bank sync' : 'Accounts')} onSelectionChange={setChartAccountIds} onStart={() => unified ? void openManual('account') : synced ? setPage('Bank sync') : open({ type: 'account' })} />
-            <CashFlow data={ready} month={activeMonth} drill={(ids, label) => drillSpending(ids, label, 'Overview')} />
+            {overviewView?<CashFlow data={overviewView} month={sharedCaption} drill={(ids,label)=>drillSpending(ids,label,'Overview',rangeActive?overviewView.transactions:undefined)}/>:<p role={periodError?'alert':'status'}>{periodError||'Loading selected reporting period…'}</p>}
           </div>
           <div className="overview-activity">
-            <HomeSpending report={ready.spending_preview??ready.spending} money={money} drill={(ids, label) => drillSpending(ids, label, 'Overview')} changeMonth={setMonth} openSpending={() => setPage('Spending')} />
+            {overviewView&&<HomeSpending report={overviewView.spending_preview??overviewView.spending} money={money} drill={(ids,label)=>drillSpending(ids,label,'Overview',rangeActive?overviewView.transactions:undefined)} changeMonth={setMonth} openSpending={()=>setPage('Spending')}/>}
             <section className="card recent-spending" aria-labelledby="recent-spending-title">
-              <div className="section-heading"><div><h2 id="recent-spending-title">Recent spending</h2><small>Posted purchases</small></div><button className="text-button" onClick={() => drillSpending(ready.spending.eligible_ids, 'Posted spending · ' + monthLabel(ready.spending.month), 'Overview')}>View all</button></div>
-              <TransactionList transactions={ready.transactions.filter(tx => ready.spending.eligible_ids.includes(tx.id)).slice(0, 5)} edit={editTransaction} empty="No posted spending this month." />
+              <div className="section-heading"><div><h2 id="recent-spending-title">Recent spending</h2><small>{sharedCaption} · Posted purchases</small></div><button className="text-button" disabled={!overviewView} onClick={() => drillSpending(overviewView!.transactions.filter(tx=>overviewView!.spending.eligible_ids.includes(tx.id)&&!tx.pending&&tx.kind==='expense').map(tx=>tx.id), 'Spending · '+sharedCaption, 'Overview',rangeActive?overviewView!.transactions:undefined)}>View all</button></div>
+              <TransactionList transactions={(overviewView?.transactions??[]).filter(tx => overviewView?.spending.eligible_ids.includes(tx.id)&&!tx.pending&&tx.kind==='expense').slice(0,5)} edit={editTransaction} empty={overviewView?"No posted purchases in this period.":"Loading selected period…"} />
             </section>
           </div>
           <div className="overview-summary">
-            <section className="card overview-budget"><div className="section-heading"><div><h2>Budget progress · posted</h2><small>{activeMonth}</small></div><button className="secondary small with-icon" onClick={() => setPage('Budgets')}>View budgets <Icon name="right" /></button></div>
+            <section className="card overview-budget"><div className="section-heading"><div><h2>Monthly budget progress · posted</h2><small>{activeMonth} · Budgets stay monthly</small></div><button className="secondary small with-icon" onClick={() => setPage('Budgets')}>View budgets <Icon name="right" /></button></div>
               <BudgetRows budgets={budgetRows} edit={editBudget} filter={filterCategory} />
             </section>
             <AssetSummary accounts={ready.accounts.filter(account => chartAccountIds?.includes(account.id))} loading={chartAccountIds === null} money={money} openAccounts={() => setPage('Accounts')} />
@@ -627,7 +657,7 @@ function App() {
         renderTransactions={rows => <TransactionList transactions={rows} edit={editTransaction} />} />}
       {ready && page === 'Transactions' && <div className="journal-layout">
         <section className="card transaction-workspace">
-          <div className="section-heading"><div><h2>Ledger</h2><small>{allReviewDates ? 'All saved dates' : activeMonth} · {entries.length} {entries.length === 1 ? 'entry' : 'entries'}</small></div><a className="review-jump" href="#review-tools">Review tools</a></div>
+          <div className="section-heading"><div><h2>Ledger</h2><small>{sharedCaption} · {entries.length} {entries.length === 1 ? 'entry' : 'entries'}</small></div><a className="review-jump" href="#review-tools">Review tools</a></div>
           {drilldown && <div className="drilldown-filter"><span>{drilldown.label}</span><div className="inline-actions"><button className="secondary small" onClick={() => setDrilldown(null)}>Clear report filter</button><button className="secondary small" onClick={() => { setDrilldown(null); setPage(drillOrigin) }}>Back to {drillOrigin}</button></div></div>}
           <div className="filters">
             <input type="search" aria-label="Search transactions" placeholder="Search transactions" value={search} onChange={event => setSearch(event.target.value)} />
@@ -652,8 +682,8 @@ function App() {
           {postingFilter !== 'posted' && <p className="analytics-note">Pending entries are excluded from reports. Amounts sort by magnitude within each currency.</p>}
           </CollapsiblePanel></Collapsible>
           {!!entries.length && <div className="journal-columns" aria-hidden="true"><span>Transaction</span><span>Category</span><span>Amount</span></div>}
-          <TransactionList transactions={entries.slice(currentPage * pageSize, (currentPage + 1) * pageSize)} edit={editTransaction} empty={emptyMessage} selected={selectedTransactions} statuses={reviewStatuses}
-            toggle={id => setSelectedTransactions(value => value.includes(id) ? value.filter(item => item !== id) : [...value, id])} />
+          {ledgerUsesHistory&&!reviewHistoryLoaded?<p role="status">Loading transactions for this period…</p>:<TransactionList transactions={entries.slice(currentPage * pageSize, (currentPage + 1) * pageSize)} edit={editTransaction} empty={emptyMessage} selected={selectedTransactions} statuses={reviewStatuses}
+            toggle={id => setSelectedTransactions(value => value.includes(id) ? value.filter(item => item !== id) : [...value, id])} />}
           {entries.length > pageSize && <div className="pagination" aria-label="Transaction pages">
             <span className="muted" role="status">{currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, entries.length)} of {entries.length}</span>
             <div className="inline-actions"><button className="secondary small" disabled={currentPage === 0} onClick={() => setTransactionPage(currentPage - 1)}>Previous</button>
@@ -665,7 +695,7 @@ function App() {
           {reviewMessage && <p className="notice" role="status">{reviewMessage}</p>}
           <TransferReview path={(synced ? previewPath : '') + '/review/transfers'} request={request} money={money} revision={ready.transactions} focusId={transferFocus} setFocusId={setTransferFocus}
             complete={message => { setReviewMessage(message); setRevision(value => value + 1) }} />
-          <TransactionReview<Transaction> key={mode + scenario} path={(synced ? previewPath : '') + '/review'} request={request} transactions={ready.transactions} categories={ready.categories} accounts={ready.accounts} allDates={allReviewDates} setAllDates={setAllReviewDates} onHistory={setReviewHistory}
+          <TransactionReview<Transaction> key={mode + scenario} path={(synced ? previewPath : '') + '/review'} request={request} transactions={ready.transactions} categories={ready.categories} accounts={ready.accounts} allDates={ledgerUsesHistory} setAllDates={setAllReviewDates} periodManaged periodBounds={sharedBounds} onHistory={receiveHistory}
             selected={selectedTransactions} setSelected={setSelectedTransactions} pageIds={entries.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(tx => tx.id)} matchingIds={entries.map(tx => tx.id)} filter={reviewFilter} setFilter={setReviewFilter} onStatuses={setReviewStatuses}
             complete={message => { setReviewMessage(message); setRevision(value => value + 1) }} />
         </aside>
@@ -684,7 +714,7 @@ function App() {
       {ready && page === 'Budgets' && <BudgetWorkspace key={mode+scenario} request={request} path={(synced?previewPath:'')+'/plan'} month={month} revision={revision} onChanged={()=>setRevision(value=>value+1)} onOpenTransaction={id=>{drillSpending([id], 'Budget transaction details', 'Budgets');const entry=ready.transactions.find(tx=>tx.id===id);if(entry)editTransaction(entry)}} />}
       {ready && page === 'Accounts' && <AccountList unified={unified} live={mode === 'live'} key={mode + scenario} accounts={ready.accounts} sandbox={synced} primary={ready.primary_account_id}
         money={money} add={() => unified ? void openManual('account') : open({ type: 'account' })} details={account => <>
-          <button className="secondary small" onClick={() => { setPage('Transactions'); setAllReviewDates(true); setAccountFilter(account.id); setCategoryFilter(0); setReviewFilter('all'); setSearch(''); setDrilldown(null) }}>View account transactions →</button>
+          <button className="secondary small" onClick={() => { setPage('Transactions'); setReportFilters(previous=>({...previous,period:'all'})); setAllReviewDates(true); setAccountFilter(account.id); setCategoryFilter(0); setReviewFilter('all'); setSearch(''); setDrilldown(null) }}>View account transactions →</button>
           {mode === 'personal' && <div className="inline-actions"><button className="secondary small" onClick={() => open({ type: 'balance', account })}>Record balance</button>
             <button className="secondary small" onClick={() => open({ type: 'account', account })}>Edit account</button></div>}
           {synced && account.balance_source !== 'manual' && <AccountNickname account={account} request={request} onChanged={() => setRevision(value => value + 1)} />}
@@ -694,9 +724,9 @@ function App() {
           <BalanceHistory key={revision} account={unified && account.manual_id ? { ...account, id: account.manual_id } : account} sandbox={synced && !(unified && account.manual_id)} request={request} />
         </>} />}
       {page === 'Bank sync' && (mode === 'live' || scenario === 'combined' ? <Connections unified={unified} key={mode + scenario} revision={revision} live={mode === 'live'} request={request} onChanged={() => setRevision(value => value + 1)} /> : <BankSync key={scenario} investmentScenario={scenario === 'investments'} openInvestments={() => setPage('Investments')} request={request} money={money} onChanged={() => setRevision(value => value + 1)} />)}
-      {page === 'Investments' && <Investments live={mode === 'live'} key={mode + scenario} sandbox={synced} managed={mode === 'live' || scenario === 'combined'} request={request} money={money} openBank={() => setPage('Bank sync')} openTestScenario={mode === 'sandbox' && scenario === 'banking' ? () => void changeScenario('investments') : undefined} onChanged={() => setRevision(value => value + 1)} />}
+      {page === 'Investments' && <Investments periodBounds={sharedBounds} live={mode === 'live'} key={mode + scenario} sandbox={synced} managed={mode === 'live' || scenario === 'combined'} request={request} money={money} openBank={() => setPage('Bank sync')} openTestScenario={mode === 'sandbox' && scenario === 'banking' ? () => void changeScenario('investments') : undefined} onChanged={() => setRevision(value => value + 1)} />}
       {page === 'Backup & restore' && <BackupRestore unified={unified} key={mode + scenario} request={request} initialWorkspace={mode === 'live' ? 'live' : synced && scenario === 'combined' ? 'sandbox_combined' : synced && scenario === 'investments' ? 'sandbox_investments' : mode ?? 'personal'} onRestored={() => {
-        setData(undefined); setDialog(null); setSelectedTransactions([]); setReviewHistory([]); setReviewStatuses({}); setChartAccountIds(null)
+        setData(undefined); setDialog(null); setSelectedTransactions([]); setReviewHistory([]); setReviewHistoryLoaded(false); setReviewStatuses({}); setChartAccountIds(null)
         setAllReviewDates(false); setDrilldown(null); setAccountFilter(0); setCategoryFilter(0); setSearch(''); setTransferFocus(null); setReviewMessage(''); setRevision(value => value + 1)
       }} />}
     </main>

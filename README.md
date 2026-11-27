@@ -7,7 +7,7 @@ A local-first personal finance app for tracking accounts, transactions, budgets,
 - **Overview:** net worth, cash flow, spending calendar, account composition, and budget progress.
 - **Accounts:** connected and manual accounts in one view, local account names, balance history, and update timestamps.
 - **Transactions:** search, filters, categories, bulk review, merchant rules, recurring-entry templates, and transfer/card-payment matching.
-- **Spending reports:** income, spending, and cash flow with month, quarter, year, all-time and custom date ranges, category charts, comparisons, and transaction drilldowns.
+- **Spending reports:** income, spending, and cash flow with a shared header period for overview, reports, ledger and history charts; month, quarter, year, all-time and custom dates, category charts, comparisons, and transaction drilldowns. Budget assignments remain monthly.
 - **Pending activity:** posted + pending totals, posted-only/pending-only filters, and distinct status badges. Pending income stays separate from assignable budget funds.
 - **Budgeting:** a monthly percentage guide, custom percentages, category limits, and optional zero-based planning with assignments, rollover, savings goals, and card-payment reserves.
 - **Category management:** create, edit, group, archive, restore, merge, or delete unused categories in one hub.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Chart } from './Charts'
+import type {DateBounds} from './reportDates'
 import { recordedHistory } from './recordedHistory'
 import { SnapshotGuide } from './BankingHistory'
 import { ViewSelector } from './ViewSelector'
@@ -24,8 +25,8 @@ function ProviderDetails({ provider, security }: { provider: object; security: o
   return <details className="investment-provider"><summary>Provider details</summary><pre>{JSON.stringify({ record: provider, security }, null, 2)}</pre></details>
 }
 
-export function Investments({ sandbox, managed, live, request, money, openBank, onChanged, openTestScenario }: {
-  sandbox: boolean; managed?: boolean; live?: boolean; request: Request; money: Money; openBank: () => void; onChanged: () => void; openTestScenario?: () => void
+export function Investments({ sandbox, managed, live, request, money, openBank, onChanged, openTestScenario, periodBounds }: {
+  sandbox: boolean; managed?: boolean; live?: boolean; request: Request; money: Money; openBank: () => void; onChanged: () => void; openTestScenario?: () => void; periodBounds?: DateBounds
 }) {
   const path = live ? '/plaid/live/investments' : sandboxPath
   const [data, setData] = useState<Portfolio>()
@@ -36,6 +37,8 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
   const [kind, setKind] = useState('')
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
+  const activityStart=periodBounds?periodBounds.start??'':start
+  const activityEnd=periodBounds?periodBounds.end??'':end
   const [page, setPage] = useState(1)
   const [holdingPage, setHoldingPage] = useState(1)
   const [revision, setRevision] = useState(0)
@@ -53,21 +56,21 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
     return () => controller.abort()
   }, [sandbox, live, request, revision])
 
-  useEffect(() => { setPage(1); setHoldingPage(1) }, [account, search, kind, start, end, revision])
+  useEffect(() => { setPage(1); setHoldingPage(1) }, [account, search, kind, activityStart, activityEnd, revision])
   useEffect(() => {
     if (!sandbox || tab !== 'activity') return
     const controller = new AbortController()
     const params = new URLSearchParams({ search, page: String(page) })
     if (account) params.set('account', account)
     if (kind) params.set('kind', kind)
-    if (start) params.set('start', start)
-    if (end) params.set('end', end)
+    if (activityStart) params.set('start', activityStart)
+    if (activityEnd) params.set('end', activityEnd)
     setLoading(true); setActivity(undefined); setActivityError('')
     request<ActivityPage>(path + '/activity?' + params, 'GET', undefined, controller.signal).then(setActivity)
       .catch(failure => { if (!controller.signal.aborted) setActivityError(failure.message) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [sandbox, live, request, tab, account, search, kind, start, end, page, revision])
+  }, [sandbox, live, request, tab, account, search, kind, activityStart, activityEnd, page, revision])
 
   async function sync(activityOnly: boolean, full = false) {
     setBusy(true); setError(''); setMessage('')
@@ -110,9 +113,9 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
     <div className="portfolio-layout">
     {!data.state?.holdings_at ? <section className="card investment-empty"><h2>Load your existing portfolio</h2><p className="empty">In Bank sync, choose Sync holdings first, then Sync activity for each investment institution. Existing positions load as holdings, without becoming new income or spending.</p></section> : <>
       <div className="investment-overview">
-        <section className="card investment-value"><h2>Portfolio value</h2><strong className="hero-value numeric">{total === null ? '—' : money(total)}</strong><p className="muted">Saved USD account balances · cash and securities counted once</p>
+        <section className="card investment-value"><h2>Portfolio value</h2><small>Current value · header period filters history and activity</small><strong className="hero-value numeric">{total === null ? '—' : money(total)}</strong><p className="muted">Saved USD account balances · cash and securities counted once</p>
           {accounts.some(item => item.currency !== 'USD' || item.current_minor === null) && <p className="notice">Other currencies and missing USD balances are excluded from this total.</p>}
-          <Chart history={history} money={money} label="Recorded portfolio value" />
+          <Chart periodBounds={periodBounds} history={history} money={money} label="Recorded portfolio value" />
           <details className="metric-note"><summary>How portfolio history is measured</summary><p>History uses saved balances, including deposits and withdrawals. Measuring investment returns requires historical positions and prices.</p></details>
           <SnapshotGuide open={openBank} />
         </section>
@@ -127,7 +130,7 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
           <small>{tab === 'holdings' ? `${holdings.length} positions` : `${activity?.total ?? '…'} records`}</small></div>
         <div className="filters"><input type="search" aria-label="Search investments" placeholder="Find a security or activity" maxLength={120} value={search} onChange={event => setSearch(event.target.value)} />
           {tab === 'activity' && <><select aria-label="Investment activity type" value={kind} onChange={event => setKind(event.target.value)}><option value="">All activity types</option>{['buy', 'sell', 'cash', 'fee', 'transfer', 'cancel'].map(value => <option key={value} value={value}>{nameOf(value)}</option>)}</select>
-            <label>From<input type="date" aria-label="Investment activity from" value={start} onChange={event => setStart(event.target.value)} /></label><label>Through<input type="date" aria-label="Investment activity through" value={end} onChange={event => setEnd(event.target.value)} /></label></>}
+            {!periodBounds&&<><label>From<input type="date" aria-label="Investment activity from" value={start} onChange={event => setStart(event.target.value)} /></label><label>Through<input type="date" aria-label="Investment activity through" value={end} onChange={event => setEnd(event.target.value)} /></label></>}</>}
         </div>
         {tab === 'holdings' ? <>
           <div className="investment-holdings">{visible.map(item => <details className="investment-row" key={item.account_id + ':' + item.security_id}>

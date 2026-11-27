@@ -153,9 +153,6 @@ export function SpendingPage({ month, money, drill: openDrill, changeMonth, sand
   const [transactionPage, setTransactionPage] = useState(0)
   const [transactionSort, setTransactionSort] = useState('newest')
   const today = new Date().toLocaleDateString('en-CA')
-  const [customStart,setCustomStart] = useState(filters.start || (month+'-01'>today?today:month+'-01'))
-  const [customEnd,setCustomEnd] = useState(filters.end || today)
-  const [rangeError,setRangeError] = useState('')
   const range = filters.period==='custom'?{start:filters.start,end:filters.end}:reportDates(filters.period,today)
   const drill:Drill=(ids,label)=>openDrill(ids,label,report?.is_range?report.transactions:undefined)
   const periodLabel=report?.is_range?`${reportDateLabel(report.range_start!)} – ${reportDateLabel(report.range_end!)}`:monthLabel(month)
@@ -194,21 +191,6 @@ export function SpendingPage({ month, money, drill: openDrill, changeMonth, sand
       onChange={measure => change({ measure, category: 'all' })}
       onReselect={() => change({ category: 'all' })}
       options={[{ value: 'spending', label: 'Spending' }, { value: 'income', label: 'Income' }, { value: 'cashflow', label: 'Cash flow' }]} />
-    <div className="report-range-toolbar">
-      <label>Date range<select aria-label="Report date range" value={filters.period} onChange={event=>{
-        const period=event.target.value as ReportPeriod
-        setRangeError('')
-        change({period,...(period==='custom'?{start:filters.start||customStart,end:filters.end||customEnd}:{})})
-      }}><option value="month">Selected month</option><option value="last-month">Last month</option><option value="quarter">This quarter</option><option value="last-quarter">Last quarter</option><option value="ytd">Year to date</option><option value="last-year">Last year</option><option value="12-months">Last 12 months</option><option value="all">All time</option><option value="custom">Custom dates</option></select></label>
-      {filters.period==='custom'&&<form className="report-custom-range" onSubmit={event=>{
-        event.preventDefault()
-        if(!customStart||!customEnd||customStart>customEnd||customEnd>today){setRangeError('Choose a start date on or before the end date, ending no later than today.');return}
-        setRangeError('');change({start:customStart,end:customEnd})
-      }}><label>From<input aria-label="Report start date" type="date" required max={customEnd||today} value={customStart} onChange={event=>setCustomStart(event.target.value)} /></label>
-        <label>Through<input aria-label="Report end date" type="date" required min={customStart} max={today} value={customEnd} onChange={event=>setCustomEnd(event.target.value)} /></label><button className="secondary" type="submit">Apply dates</button></form>}
-      <small className="report-range-label" aria-live="polite">{report?periodLabel:'Choose your reporting period'}{report?.is_range?' · inclusive dates':''}{filters.category!=='all'?' · '+(categories.find(category=>String(category.id)===filters.category)?.name??'Uncategorized'):''}</small>
-    </div>
-    {rangeError&&<p role="alert" className="notice">{rangeError}</p>}
     <div className="report-toolbar"><label>Activity<select aria-label="Report transaction status" value={filters.status} onChange={event => change({status:event.target.value as ReportFilters['status']})}><option value="all">Posted + pending</option><option value="posted">Posted only</option><option value="pending">Pending only</option></select></label><details className="report-filters report-filter-disclosure" aria-label="Report filters"><summary>More filters <small>{filters.accounts.length?filters.accounts.length+' accounts':'All accounts'} · {filters.category==='all'?'All categories':'Category selected'}</small></summary>
       <div className="report-filter-fields">
         <details className="report-account-filter"><summary>Accounts · {filters.accounts.length ? filters.accounts.length + ' selected' : 'All'}</summary>
@@ -291,9 +273,9 @@ export function SpendingPage({ month, money, drill: openDrill, changeMonth, sand
 export function HomeSpending({ report, money, drill, changeMonth, openSpending }: {
   report: SpendingReport; money: Money; drill: Drill; changeMonth: (month: string) => void; openSpending: () => void
 }) {
-  return <section className="card home-spending"><div className="section-heading"><div><h2>Spent in {monthLabel(report.month)}</h2><small>Posted + pending spending estimate · USD</small></div><button className="secondary small" onClick={openSpending}>Explore spending →</button></div>
+  return <section className="card home-spending"><div className="section-heading"><div><h2>{report.is_range?'Spending in selected period':'Spent in '+monthLabel(report.month)}</h2><small>Posted + pending spending estimate · USD</small></div><button className="secondary small" onClick={openSpending}>Explore spending →</button></div>
     <strong className="home-spend-value numeric">{money(report.net_minor)}</strong><p className="analytics-note">Posted: {money(report.posted_minor??report.net_minor)} · Pending: {money(report.pending_minor??0)}. Pending amounts and dates may change.</p>
-    <SpendingCalendar report={report} money={money} drill={drill} changeMonth={changeMonth} />
-    <p className="analytics-note">Calendar labels are rounded; select a day for exact amounts. Refunds reduce spending; blank future days have no actual totals.</p>
+    {report.is_range?<><small>{reportDateLabel(report.range_start!)} – {reportDateLabel(report.range_end!)}</small><SpendingTrend report={report} money={money}/></>:<SpendingCalendar report={report} money={money} drill={drill} changeMonth={changeMonth} />}
+    <p className="analytics-note">{report.is_range?'Totals follow the header reporting period. Refunds reduce spending.':'Calendar labels are rounded; select a day for exact amounts. Refunds reduce spending; blank future days have no actual totals.'}</p>
   </section>
 }
