@@ -1,10 +1,15 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { ViewSelector } from './ViewSelector'
 import { MonthPicker, previousMonth } from './MonthPicker'
+import { reportDates, reportDateLabel, type ReportPeriod } from './reportDates'
+import type { Transaction } from './main'
 
 export type Bucket = { pending_count?: number; pending_purchase_count?: number; key: string; label: string; purchases_minor: number; refunds_minor: number; net_minor: number; transaction_ids: number[]; purchase_transaction_ids: number[] }
 type Day = { pending_count?: number; day: number; date: string; purchases_minor: number; refunds_minor: number; net_minor: number | null; cumulative_minor: number | null; transaction_ids: number[] }
 export type SpendingReport = {
+  is_range?: boolean; range_start?: string; range_end?: string; elapsed_days?: number; point_interval?: string;
+  comparison_start?: string | null; comparison_end?: string | null; transactions?: Transaction[];
+  periods?: {month:string;net_minor:number;income_minor:number;spending_minor:number;transaction_ids:number[]}[];
   status?: string; posted_minor?: number; pending_minor?: number; posted_count?: number; pending_count?: number;
   measure?: string; kind_ids?: Record<string, number[]>; income_minor: number; spending_minor: number;
   month: string; days: number; through_day: number; comparison_month: string | null; comparison_days: number;
@@ -16,8 +21,8 @@ export type SpendingReport = {
 type Money = (amount: number, currency?: string) => string
 type Drill = (ids: number[], label: string) => void
 type Request = <T>(path: string, method?: string, body?: object, signal?: AbortSignal) => Promise<T>
-export type ReportFilters = { measure: string; accounts: number[]; category: string; comparison: string; status: 'all'|'posted'|'pending' }
-export const defaultReportFilters: ReportFilters = { measure: 'spending', accounts: [], category: 'all', comparison: '', status: 'all' }
+export type ReportFilters = { measure: string; accounts: number[]; category: string; comparison: string; status: 'all'|'posted'|'pending'; period: ReportPeriod; start: string; end: string }
+export const defaultReportFilters: ReportFilters = { measure: 'spending', accounts: [], category: 'all', comparison: '', status: 'all', period:'month', start:'',end:'' }
 const reportLabel = (report: SpendingReport) => report.measure === 'income' ? 'Income' : report.measure === 'cashflow' ? 'Cash flow' : 'Spending'
 export const monthLabel = (month: string) => new Date(month + '-02T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 
@@ -63,24 +68,26 @@ function SpendingTrend({ report, money }: { report: SpendingReport; money: Money
   const values = [...current, ...previous].map(point => point.value)
   const high = Math.max(0, ...values), low = Math.min(0, ...values), span = high - low || 1
   const last = Math.max(report.days, report.comparison_days)
+  const rangeLabel = report.is_range ? `${reportDateLabel(report.range_start!)} – ${reportDateLabel(report.range_end!)}` : monthLabel(report.month)
+  const axisLabel = (day:number) => report.is_range ? (report.daily[day-1] ? reportDateLabel(report.daily[day-1].date) : '') : 'Day '+day
   const x = (day: number) => 14 + (day - 1) / Math.max(1, last - 1) * 572
   const y = (value: number) => 175 - (value - low) / span * 150
   const line = (points: typeof current) => points.map(point => `${x(point.day)},${y(point.value)}`).join(' ')
   return <div className="spending-trend">
     {report.eligible_ids.length || previous.length ? <>
       <div className="plot"><div className="chart-axis"><span>{money(high)}</span><span>{money(Math.round((high + low) / 2))}</span><span>{money(low)}</span></div>
-        <svg viewBox="0 0 600 200" className="spending-svg" preserveAspectRatio="none" role="img" aria-label={'Cumulative '+(report.status==='posted'?'posted ':'estimated ')+ reportLabel(report).toLowerCase() + ' by day of month; dashed line is the comparison month'}>
+        <svg viewBox="0 0 600 200" className="spending-svg" preserveAspectRatio="none" role="img" aria-label={'Cumulative '+(report.status==='posted'?'posted ':'estimated ')+ reportLabel(report).toLowerCase() + (report.is_range?' over the selected date range':' by day of month')+'; dashed line is the previous period'}>
           <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".22" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
           {[25, 100, 175].map(value => <line key={value} x1="14" x2="586" y1={value} y2={value} className="chart-grid" />)}
           {previous.length > 0 && <polyline points={line(previous)} className="comparison-line" />}
           {current.length > 0 && <>
             <polygon points={`${x(1)},${y(0)} ${line(current)} ${x(current.at(-1)!.day)},${y(0)}`} fill={'url(#' + gradient + ')'} />
             <polyline points={line(current)} className="chart-line" />
-            {current.map(point => <circle key={point.day} cx={x(point.day)} cy={y(point.value)} r="3" className="chart-point" tabIndex={0}><title>Day {point.day}: {money(point.value)}</title></circle>)}
+            {current.map(point => <circle key={point.day} cx={x(point.day)} cy={y(point.value)} r="3" className="chart-point" tabIndex={0}><title>{axisLabel(point.day)}{report.point_interval==='month'?' · month-end total':''}: {money(point.value)}</title></circle>)}
           </>}
         </svg></div>
-      <div className="trend-axis"><span>Day 1</span><span>Day {Math.round(last / 2)}</span><span>Day {last}</span></div>
-      <div className="trend-legend"><span>● {monthLabel(report.month)}</span>{report.comparison_month && previous.length > 0 && <span>┄ {monthLabel(report.comparison_month)}</span>}</div>
+      <div className="trend-axis"><span>{axisLabel(1)}</span><span>{axisLabel(Math.max(1,Math.round(last/2)))}</span><span>{axisLabel(last)}</span></div>
+      <div className="trend-legend"><span>● {rangeLabel}</span>{previous.length > 0 && <span>┄ {report.is_range?'Previous period':monthLabel(report.comparison_month!)}</span>}</div>
     </> : <p className="empty">No eligible {reportLabel(report).toLowerCase()} in this period. Try another month or clear filters.</p>}
   </div>
 }
@@ -132,11 +139,11 @@ function CategoryDonut({ rows, money, drill, income }: { rows: Bucket[]; money: 
   </div>
 }
 
-export function SpendingPage({ month, money, drill, changeMonth, sandbox, request, path, accounts, categories, filters, setFilters, revision, transactions, renderTransactions }: {
-  month: string; money: Money; drill: Drill; changeMonth: (month: string) => void; sandbox: boolean; request: Request; path: string;
+export function SpendingPage({ month, money, drill: openDrill, changeMonth, sandbox, request, path, accounts, categories, filters, setFilters, revision, renderTransactions }: {
+  month: string; money: Money; drill: (ids:number[],label:string,rows?:Transaction[])=>void; changeMonth: (month: string) => void; sandbox: boolean; request: Request; path: string;
   accounts: { id: number; name: string; institution_name?: string | null }[]; categories: { id: number; name: string; kind: string }[];
   filters: ReportFilters; setFilters: (value: ReportFilters) => void; revision: number;
-  transactions: { id: number; date: string; amount_minor: number }[]; renderTransactions: (ids: number[]) => ReactNode
+  renderTransactions: (rows:Transaction[]) => ReactNode
 }) {
   const [categorySource, setCategorySource] = useState('bank')
   const [report, setReport] = useState<SpendingReport>()
@@ -145,6 +152,13 @@ export function SpendingPage({ month, money, drill, changeMonth, sandbox, reques
   const [accountSearch, setAccountSearch] = useState('')
   const [transactionPage, setTransactionPage] = useState(0)
   const [transactionSort, setTransactionSort] = useState('newest')
+  const today = new Date().toLocaleDateString('en-CA')
+  const [customStart,setCustomStart] = useState(filters.start || (month+'-01'>today?today:month+'-01'))
+  const [customEnd,setCustomEnd] = useState(filters.end || today)
+  const [rangeError,setRangeError] = useState('')
+  const range = filters.period==='custom'?{start:filters.start,end:filters.end}:reportDates(filters.period,today)
+  const drill:Drill=(ids,label)=>openDrill(ids,label,report?.is_range?report.transactions:undefined)
+  const periodLabel=report?.is_range?`${reportDateLabel(report.range_start!)} – ${reportDateLabel(report.range_end!)}`:monthLabel(month)
   useEffect(() => { setTransactionPage(0) }, [report, transactionSort])
   const income = filters.measure === 'income', cashflow = filters.measure === 'cashflow'
   const source = sandbox ? categorySource : 'local'
@@ -154,7 +168,10 @@ export function SpendingPage({ month, money, drill, changeMonth, sandbox, reques
     setReport(undefined); setError('')
     const params = new URLSearchParams({ month, measure: filters.measure, category: filters.category, status: filters.status })
     filters.accounts.forEach(id => params.append('account', String(id)))
-    if (comparison) params.set('comparison', comparison)
+    if(filters.period==='all') params.set('all_time','true')
+    else if(range?.start && range.end){params.set('start',range.start);params.set('end',range.end)}
+    if (comparison && filters.period==='month') params.set('comparison', comparison)
+    if(filters.period==='custom'&&(!range?.start||!range.end)) return () => controller.abort()
     request<SpendingReport>(path + '/analytics?' + params, 'GET', undefined, controller.signal)
       .then(result => { if (!controller.signal.aborted) setReport(result) })
       .catch(failure => { if (!controller.signal.aborted) setError(failure.message) })
@@ -165,7 +182,7 @@ export function SpendingPage({ month, money, drill, changeMonth, sandbox, reques
   const rows = report ? source === 'bank' ? report.bank_categories : report.categories : []
   const label = income ? 'Income' : cashflow ? 'Cash flow' : 'Spending'
   const eligible = new Set(report?.eligible_ids ?? [])
-  const contributing = transactions.filter(tx => eligible.has(tx.id)).sort((a, b) =>
+  const contributing = (report?.transactions??[]).filter(tx => eligible.has(tx.id)).sort((a, b) =>
     transactionSort === 'largest' ? b.amount_minor - a.amount_minor || b.id - a.id :
       transactionSort === 'smallest' ? a.amount_minor - b.amount_minor || a.id - b.id :
         transactionSort === 'oldest' ? a.date.localeCompare(b.date) || a.id - b.id : b.date.localeCompare(a.date) || b.id - a.id)
@@ -177,6 +194,21 @@ export function SpendingPage({ month, money, drill, changeMonth, sandbox, reques
       onChange={measure => change({ measure, category: 'all' })}
       onReselect={() => change({ category: 'all' })}
       options={[{ value: 'spending', label: 'Spending' }, { value: 'income', label: 'Income' }, { value: 'cashflow', label: 'Cash flow' }]} />
+    <div className="report-range-toolbar">
+      <label>Date range<select aria-label="Report date range" value={filters.period} onChange={event=>{
+        const period=event.target.value as ReportPeriod
+        setRangeError('')
+        change({period,...(period==='custom'?{start:filters.start||customStart,end:filters.end||customEnd}:{})})
+      }}><option value="month">Selected month</option><option value="last-month">Last month</option><option value="quarter">This quarter</option><option value="last-quarter">Last quarter</option><option value="ytd">Year to date</option><option value="last-year">Last year</option><option value="12-months">Last 12 months</option><option value="all">All time</option><option value="custom">Custom dates</option></select></label>
+      {filters.period==='custom'&&<form className="report-custom-range" onSubmit={event=>{
+        event.preventDefault()
+        if(!customStart||!customEnd||customStart>customEnd||customEnd>today){setRangeError('Choose a start date on or before the end date, ending no later than today.');return}
+        setRangeError('');change({start:customStart,end:customEnd})
+      }}><label>From<input aria-label="Report start date" type="date" required max={customEnd||today} value={customStart} onChange={event=>setCustomStart(event.target.value)} /></label>
+        <label>Through<input aria-label="Report end date" type="date" required min={customStart} max={today} value={customEnd} onChange={event=>setCustomEnd(event.target.value)} /></label><button className="secondary" type="submit">Apply dates</button></form>}
+      <small className="report-range-label" aria-live="polite">{report?periodLabel:'Choose your reporting period'}{report?.is_range?' · inclusive dates':''}{filters.category!=='all'?' · '+(categories.find(category=>String(category.id)===filters.category)?.name??'Uncategorized'):''}</small>
+    </div>
+    {rangeError&&<p role="alert" className="notice">{rangeError}</p>}
     <div className="report-toolbar"><label>Activity<select aria-label="Report transaction status" value={filters.status} onChange={event => change({status:event.target.value as ReportFilters['status']})}><option value="all">Posted + pending</option><option value="posted">Posted only</option><option value="pending">Pending only</option></select></label><details className="report-filters report-filter-disclosure" aria-label="Report filters"><summary>More filters <small>{filters.accounts.length?filters.accounts.length+' accounts':'All accounts'} · {filters.category==='all'?'All categories':'Category selected'}</small></summary>
       <div className="report-filter-fields">
         <details className="report-account-filter"><summary>Accounts · {filters.accounts.length ? filters.accounts.length + ' selected' : 'All'}</summary>
@@ -193,12 +225,12 @@ export function SpendingPage({ month, money, drill, changeMonth, sandbox, reques
         <label>Assigned category<select aria-label="Report category" value={filters.category} onChange={event => change({ category: event.target.value })}>
           <option value="all">All categories</option><option value="uncategorized">Uncategorized</option>{selectedCategories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
         </select></label>
-        <label>Compare with<select aria-label="Report comparison" value={comparison ? 'custom' : 'previous'} onChange={event => {
+        {filters.period==='month'&&<><label>Compare with<select aria-label="Report comparison" value={comparison ? 'custom' : 'previous'} onChange={event => {
           if (event.target.value === 'previous') change({ comparison: '' })
           else change({ comparison: previousMonth(month) })
         }}><option value="previous">Previous month</option><option value="custom" disabled={month === '0001-01'}>Choose month</option></select></label>
-        {comparison && <MonthPicker label="Comparison month" value={comparison} max={previousMonth(month)} onChange={value => change({ comparison: value })} />}
-        <button className="secondary small" onClick={() => setFilters({ ...defaultReportFilters, measure: filters.measure })}>Reset filters</button>
+        {comparison && <MonthPicker label="Comparison month" value={comparison} max={previousMonth(month)} onChange={value => change({ comparison: value })} />}</>}
+        <button className="secondary small" onClick={() => setFilters({ ...defaultReportFilters, measure: filters.measure,period:filters.period,start:filters.start,end:filters.end })}>Reset filters</button>
       </div>
     </details></div>
     <div className="report-results">
@@ -213,20 +245,22 @@ export function SpendingPage({ month, money, drill, changeMonth, sandbox, reques
       </div>
       <details className="report-status-detail" aria-label="Report status breakdown"><summary><span>Posted {money(report.posted_minor??0)} · Pending {money(report.pending_minor??0)}</span><span className="muted">How pending works</span></summary><p>These totals and charts follow the activity filter. Pending amounts, dates and names can change or disappear on sync. Pending income cannot be assigned in your budget. {report.pending_count??0} pending {(report.pending_count??0)===1?'entry':'entries'} in this view.</p></details>
       <section className="card spending-main">
-        <div className="section-heading"><div><h2>{label} this month</h2><small>{monthLabel(month)} · {report.through_day ? 'Through day ' + report.through_day : 'No elapsed days'}</small></div>
-          <button className="secondary small" onClick={() => drill(report.eligible_ids, label + ' · ' + monthLabel(month) + ' · ' + money(report.net_minor))}>View transactions →</button></div>
+        <div className="section-heading"><div><h2>{label} {report.is_range?'in this period':'this month'}</h2><small>{periodLabel} · {report.elapsed_days??report.through_day} elapsed days</small></div>
+          <button className="secondary small" onClick={() => drill(report.eligible_ids, label + ' · ' + periodLabel + ' · ' + money(report.net_minor))}>View transactions →</button></div>
         <div className="spend-comparison"><strong className="numeric">{report.change_minor === null ? 'No comparison activity' : (report.change_minor >= 0 ? '+' : '−') + money(Math.abs(report.change_minor)) + (report.change_percent !== null ? ` (${Math.abs(report.change_percent).toFixed(1)}% ${report.change_minor >= 0 ? 'more' : 'less'})` : '')}</strong>
-          <small>{report.comparison_month && monthLabel(report.comparison_month) + ' · '}{report.comparison_days ? `days 1–${report.comparison_days}` : 'No comparable elapsed days'}{report.previous_minor !== null && ' · ' + money(report.previous_minor)}</small></div>
+          <small>{report.is_range ? (report.comparison_start&&report.comparison_end?reportDateLabel(report.comparison_start)+' – '+reportDateLabel(report.comparison_end):'No previous period') : <>{report.comparison_month && monthLabel(report.comparison_month) + ' · '}{report.comparison_days ? `days 1–${report.comparison_days}` : 'No comparable elapsed days'}</>}{report.previous_minor !== null && ' · ' + money(report.previous_minor)}</small></div>
         <SpendingTrend report={report} money={money} />
       </section>
     </>}
     </div>
     {report && <div className="report-details">
       <div className="analytics-grid report-calendar-grid">
-        <section className={'card report-calendar ' + (cashflow ? 'cashflow-calendar' : '')}><div className="section-heading"><h2>{label} calendar</h2></div>
+        {report.is_range?<section className="card report-months"><div className="section-heading"><h2>{label} by month</h2></div><p className="analytics-note">Monthly totals within the selected dates. Select a month to see its transactions.</p>
+          {report.periods?.length?report.periods.map(period=><button className="cashflow-drill" key={period.month} onClick={()=>drill(period.transaction_ids,monthLabel(period.month)+' · '+periodLabel)}><span>{monthLabel(period.month)}</span><strong className="numeric">{money(period.net_minor)} →</strong></button>):<p className="empty">No eligible activity in this range.</p>}
+        </section>:<section className={'card report-calendar ' + (cashflow ? 'cashflow-calendar' : '')}><div className="section-heading"><h2>{label} calendar</h2></div>
           <SpendingCalendar report={report} money={money} drill={drill} changeMonth={changeMonth} />
           <p className="analytics-note">Select a day for exact transactions. Calendar amounts are rounded; future dates have no actual totals.</p>
-        </section>
+        </section>}
         {!cashflow ? <section className="card"><div className="section-heading"><h2>{income ? 'Income' : 'Purchases'} by category</h2>
           {sandbox && <select aria-label="Category source" value={source} onChange={event => setCategorySource(event.target.value)}><option value="bank">Bank categories</option><option value="local">Your categories</option></select>}</div>
           <CategoryDonut rows={rows} money={money} drill={drill} income={income} />
@@ -239,12 +273,12 @@ export function SpendingPage({ month, money, drill, changeMonth, sandbox, reques
       {!cashflow && <Breakdown title={income ? 'Income category totals' : 'Net spending by category'} rows={rows} money={money} drill={drill} />}
       <details className="metric-note report-method"><summary>What this report includes</summary><p>Reports follow the transaction status filter. Combined totals include pending estimates. Credits awaiting classification, transfers and investment activity are excluded. Pending refunds are provisional too; they do not make budget cash available. Imported history may be incomplete. Bank categories are separate from your assigned categories and budgets.</p></details>
       <section className="card report-transactions" aria-label="Transactions in this report">
-        <div className="section-heading"><div><h2>Transactions in this report</h2><small>{monthLabel(report.month)} · {contributing.length} contributing {contributing.length === 1 ? 'transaction' : 'transactions'}</small></div>
+        <div className="section-heading"><div><h2>Transactions in this report</h2><small>{periodLabel} · {contributing.length} contributing {contributing.length === 1 ? 'transaction' : 'transactions'}</small></div>
           <label className="report-transaction-sort">Sort by<select aria-label="Sort report transactions" value={transactionSort} onChange={event => setTransactionSort(event.target.value)}>
             <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="largest">Largest amount</option><option value="smallest">Smallest amount</option>
           </select></label>
         </div>
-        {contributing.length ? renderTransactions(contributing.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(tx => tx.id)) : <p className="empty">No transactions contribute to this report. Try another month or clear the report filters.</p>}
+        {contributing.length ? renderTransactions(contributing.slice(currentPage * pageSize, (currentPage + 1) * pageSize)) : <p className="empty">No transactions contribute to this report. Try another month or clear the report filters.</p>}
         {contributing.length > pageSize && <div className="pagination" aria-label="Report transaction pages"><span className="muted" role="status">{currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, contributing.length)} of {contributing.length}</span>
           <div className="inline-actions"><button className="secondary small" disabled={currentPage === 0} onClick={() => setTransactionPage(currentPage - 1)}>Previous</button>
             <button className="secondary small" disabled={currentPage === lastPage} onClick={() => setTransactionPage(currentPage + 1)}>Next</button></div>

@@ -462,6 +462,15 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 .budget-table td { vertical-align: middle; }
 .budget-table .budget-availability-label { white-space: normal; }
 .report-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; min-width: 0; }
+.report-range-toolbar, .report-custom-range { display:flex; align-items:end; flex-wrap:wrap; gap:.75rem; min-width:0; }
+.report-range-toolbar > label { flex:0 1 15rem; font-size:.8rem; }
+.report-range-toolbar label select, .report-custom-range input { margin-top:.3rem; }
+.report-custom-range label { flex:1 1 10rem; min-width:0; font-size:.8rem; }
+.report-custom-range input { width:100%; min-width:0; }
+.report-custom-range { flex:1 1 26rem; }
+.report-range-label { flex:1 1 15rem; color:var(--muted); padding-bottom:.6rem; overflow-wrap:anywhere; }
+.report-months { max-height:32rem; overflow:auto; }
+@media(max-width:600px) { .report-range-toolbar > label { flex:1 1 100%; } .report-custom-range { flex:1 1 100%; } .report-range-label { padding-bottom:0; } }
 .report-toolbar > label { flex: 0 1 13rem; font-size: .8rem; }
 .report-toolbar > label select { margin-top: .3rem; }
 .report-filter-disclosure { flex: 1 1 15rem; background: transparent; padding: 0; display: block; }

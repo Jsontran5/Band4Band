@@ -16,13 +16,20 @@ def analytics_router(database, transactions, initialize=lambda: None):
     @router.get('/analytics')
     def report(month: Month, measure: Literal['spending', 'income', 'cashflow'] = 'spending',
                comparison: Month | None = None, account: Annotated[list[int] | None, Query()] = None,
-               category: str = 'all', status: Literal['posted', 'pending', 'all'] = 'posted'):
+               category: str = 'all', status: Literal['posted', 'pending', 'all'] = 'posted',
+               start: date | None = None, end: date | None = None, all_time: bool = False):
         if month.startswith('0000') or comparison and comparison.startswith('0000'):
             raise HTTPException(422, 'Choose a valid reporting month.')
         if category not in {'all', 'uncategorized'} and (not category.isdecimal() or int(category) < 1):
             raise HTTPException(422, 'Choose a valid category.')
         if comparison and comparison >= month:
             raise HTTPException(422, 'Choose a comparison month before the reporting month.')
+        if all_time and (start or end) or bool(start) != bool(end):
+            raise HTTPException(422, 'Choose both start and end dates, or all time.')
+        if start and (start > end or end > date.today() or (end-start).days > 36600):
+            raise HTTPException(422, 'Choose an ordered date range ending no later than today, up to 100 years.')
+        if comparison and (start or all_time):
+            raise HTTPException(422, 'Date ranges compare with the preceding period automatically.')
         initialize()
         prior = comparison or previous_month(month)
 
@@ -32,7 +39,21 @@ def analytics_router(database, transactions, initialize=lambda: None):
                                               else tx.get('category_id') == int(category)))]
 
         with connect(database) as db:
-            return spending_report(selected(transactions(db, month)), selected(transactions(db, prior)) if prior else [],
-                                   month, date.today(), measure=measure, comparison_month=prior, status=status)
+            if start or all_time:
+                rows = selected(transactions(db, None))
+                if all_time:
+                    end = date.today()
+                    start = min((date.fromisoformat(tx['date']) for tx in rows if tx['date'] <= end.isoformat()), default=end)
+                    if (end-start).days > 36600:
+                        raise HTTPException(422, 'Saved history exceeds 100 years. Choose a narrower custom range.')
+                result = spending_report(rows, [] if all_time else rows, month, date.today(), measure=measure, status=status, start=start, end=end)
+                if all_time:
+                    result.update(previous_minor=None, change_minor=None, change_percent=None, comparison_start=None, comparison_end=None, comparison_days=0)
+            else:
+                rows = selected(transactions(db, month))
+                result = spending_report(rows, selected(transactions(db, prior)) if prior else [], month, date.today(), measure=measure, comparison_month=prior, status=status)
+            ids = set(result['eligible_ids'])
+            result['transactions'] = [tx for tx in rows if tx['id'] in ids]
+            return result
 
     return router

@@ -95,7 +95,7 @@ def month_transactions(db, month):
         LEFT JOIN categories c ON c.id = t.category_id
         LEFT JOIN accounts d ON d.id = t.destination_id
         WHERE t.date >= ? AND t.date <= ? ORDER BY t.date DESC, t.id DESC
-    """, (month + "-01", month + "-31"))], False))
+    """, (month + "-01" if month else '0001-01-01', month + "-31" if month else '9999-12-31'))], False))
 
 
 def overview(db: sqlite3.Connection, day: date, month: str):

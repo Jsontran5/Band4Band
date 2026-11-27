@@ -36,7 +36,7 @@ import './workspace.css'
 type Kind = 'expense' | 'income' | 'refund' | 'transfer' | 'investment'
 type Category = { id: number; name: string; kind: 'expense' | 'income'; archived?:number }
 type Entry = { id: number; account_id: number; destination_id: number | null; category_id: number | null; amount_minor: number; kind: Kind; merchant: string; notes: string; date: string; transfer_pair_id?: number | null; transfer_kind?: string | null; transfer_other_account?: string | null; transfer_role?: 'incoming' | 'outgoing' | null }
-type Transaction = Entry & { flow?: Flow; currency: string; account_name: string; category_name: string | null; destination_name: string | null; pending?: number; needs_review?: number; source_merchant?: string; manual_source?: number; manual_transaction_id?: number | null }
+export type Transaction = Entry & { flow?: Flow; currency: string; account_name: string; category_name: string | null; destination_name: string | null; pending?: number; needs_review?: number; source_merchant?: string; manual_source?: number; manual_transaction_id?: number | null }
 type Template = Omit<Entry, 'date' | 'destination_id'> & { name: string }
 type Budget = Category & { limit_minor: number | null; actual_minor: number; previous_actual_minor: number }
 type Point = HistoryPoint
@@ -527,9 +527,10 @@ function App() {
     } else open({ type: 'transaction', entry })
   }
   const editBudget = (budget: Budget) => ready?.budget_method && ready.budget_method!=='categories' ? setPage('Budgets') : open({ type: 'budget', budget })
-  const drillSpending = (ids: number[], label: string, origin: Page = 'Spending') => {
+  const drillSpending = (ids: number[], label: string, origin: Page = 'Spending', rows?: Transaction[]) => {
     setDrillOrigin(origin); setKindFilter('all'); setPostingFilter('all'); setSortOrder('newest')
-    setAllReviewDates(false)
+    setAllReviewDates(Boolean(rows))
+    if (rows) setReviewHistory(rows)
     setReviewFilter('all')
     setDrilldown({ ids, label }); setCategoryFilter(0); setAccountFilter(0); setSearch(''); setTransactionPage(0); setPage('Transactions')
   }
@@ -585,7 +586,7 @@ function App() {
         </div>
         <div className="toolbar">
           <PageHelp page={page} />
-          {page !== 'Accounts' && page !== 'Backup & restore' && page !== 'Investments' && <MonthPicker label="Reporting month" value={month} disabled={page === 'Transactions' && allReviewDates} onChange={setMonth} />}
+          {page !== 'Accounts' && page !== 'Backup & restore' && page !== 'Investments' && (page !== 'Spending' || reportFilters.period === 'month') && <MonthPicker label="Reporting month" value={month} disabled={page === 'Transactions' && allReviewDates} onChange={setMonth} />}
           {unified && page === 'Transactions' && <button className="primary with-icon" onClick={quickAdd}><Icon name="plus" />Add manual transaction</button>}
           {page === 'Backup & restore' || page === 'Investments' ? null : synced ? page !== 'Bank sync' && <button className="secondary with-icon" onClick={() => setPage('Bank sync')}><Icon name="connection" />Bank sync</button>
             : <button className="primary with-icon" disabled={!data} onClick={quickAdd}><Icon name="plus" />Add transaction</button>}
@@ -622,8 +623,8 @@ function App() {
           </div>
         </div>
       </>}
-      {ready && page === 'Spending' && <SpendingPage key={mode + scenario} month={month} money={money} drill={drillSpending} changeMonth={setMonth} sandbox={synced} request={request} path={synced ? previewPath : ''} accounts={ready.accounts} categories={ready.categories} filters={reportFilters} setFilters={setReportFilters} revision={revision}
-        transactions={ready.transactions} renderTransactions={ids => <TransactionList transactions={ids.flatMap(id => ready.transactions.find(tx => tx.id === id) ?? [])} edit={editTransaction} />} />}
+      {ready && page === 'Spending' && <SpendingPage key={mode + scenario} month={month} money={money} drill={(ids,label,rows)=>drillSpending(ids,label,'Spending',rows)} changeMonth={setMonth} sandbox={synced} request={request} path={synced ? previewPath : ''} accounts={ready.accounts} categories={ready.categories} filters={reportFilters} setFilters={setReportFilters} revision={revision}
+        renderTransactions={rows => <TransactionList transactions={rows} edit={editTransaction} />} />}
       {ready && page === 'Transactions' && <div className="journal-layout">
         <section className="card transaction-workspace">
           <div className="section-heading"><div><h2>Ledger</h2><small>{allReviewDates ? 'All saved dates' : activeMonth} · {entries.length} {entries.length === 1 ? 'entry' : 'entries'}</small></div><a className="review-jump" href="#review-tools">Review tools</a></div>

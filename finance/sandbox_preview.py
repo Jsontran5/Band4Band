@@ -180,7 +180,7 @@ def preview_transactions(db, month):
         LEFT JOIN transaction_details d ON d.transaction_id=t.id
         WHERE t.removed=0 AND t.date>=? AND t.date<=?
         ORDER BY t.date DESC,t.rowid DESC
-    """, (month + "-01", month + "-31"))], True), provider=True)
+    """, (month + "-01" if month else '0001-01-01', month + "-31" if month else '9999-12-31'))], True), provider=True)
 
 
 def preview_overview(db, month):
