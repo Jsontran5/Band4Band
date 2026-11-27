@@ -39,6 +39,57 @@ class ReviewTests(TestCase):
         self.assertEqual(preview.status_code, 200, preview.text)
         return self.client.post(self.prefix + '/apply', json={**payload, 'preview_token': preview.json()['preview_token']})
 
+    def test_history_keeps_ledger_flow_for_all_merchants_and_directions(self):
+        fixtures = [
+            ('venmo-out', 41.16, 'Venmo', {}),
+            ('venmo-in', -7.50, 'Venmo', {}),
+            ('other-transfer', 37.42, 'External transfer', {}),
+            ('purchase-flow', 14.50, 'Book shop', {'merchant_name': 'Book shop'}),
+            ('payroll-flow', -900, 'Payroll', {'payment_meta': {'payer': 'Example employer'}}),
+            ('zero-flow', 0, 'No movement', {}),
+        ]
+        with connect(self.path, write=True) as db:
+            save_transactions(db, [{**self.tx(identifier, amount), 'name': name, **details}
+                                   for identifier, amount, name, details in fixtures], [], [])
+            db.execute("UPDATE transactions SET kind='transfer' WHERE id IN ('venmo-out','venmo-in','other-transfer')")
+        monthly = {row['id']: row for row in self.rows()}
+        history = self.client.get(self.prefix).json()['items']
+        self.assertEqual({row['id'] for row in history}, set(monthly))
+        for row in history:
+            self.assertEqual(row['flow'], monthly[row['id']]['flow'])
+            self.assertGreaterEqual(row['amount_minor'], 0)
+            self.assertNotIn('_flow_payload', row)
+            self.assertNotIn('_flow_amount_minor', row)
+            self.assertNotIn('payload', row)
+        by_name = {row['merchant']: row for row in history}
+        outgoing = next(row for row in history if row['amount_minor'] == 4116)
+        incoming = next(row for row in history if row['amount_minor'] == 750)
+        self.assertEqual(outgoing['flow']['from'], 'Bank')
+        self.assertEqual(outgoing['flow']['direction'], 'out')
+        self.assertEqual(incoming['flow']['to'], 'Bank')
+        self.assertEqual(incoming['flow']['direction'], 'in')
+        self.assertEqual(by_name['Payroll']['flow']['from'], 'Example employer')
+        self.assertEqual(by_name['External transfer']['flow']['to'], 'Destination not supplied')
+        self.assertEqual(by_name['No movement']['flow']['direction'], 'none')
+
+    def test_manual_history_keeps_transfer_destination_and_income_flow(self):
+        account = self.client.post('/api/accounts', json={'name': 'Manual cash', 'kind': 'checking',
+            'opening_balance_minor': 100000, 'date': '2024-01-01'}).json()['id']
+        destination = self.client.post('/api/accounts', json={'name': 'Manual savings', 'kind': 'savings',
+            'opening_balance_minor': 0, 'date': '2024-01-01'}).json()['id']
+        for kind, target in [('transfer', destination), ('income', None), ('expense', None)]:
+            response = self.client.post('/api/transactions', json={'account_id': account,
+                'destination_id': target, 'kind': kind, 'date': '2024-01-15', 'amount_minor': 1200,
+                'merchant': 'Manual '+kind})
+            self.assertEqual(response.status_code, 201, response.text)
+        monthly = self.client.get('/api/overview?month=2024-01').json()['transactions']
+        history = self.client.get('/api/review').json()['items']
+        self.assertEqual({row['id']: row['flow'] for row in history},
+                         {row['id']: row['flow'] for row in monthly})
+        transfer = next(row for row in history if row['kind'] == 'transfer')
+        self.assertEqual(transfer['flow']['from'], 'Manual cash')
+        self.assertEqual(transfer['flow']['to'], 'Manual savings')
+
     def test_backfill_is_not_blanket_review_and_marks_do_not_bypass_credit_classification(self):
         review = self.client.get(self.prefix).json()
         self.assertEqual(review['counts'], {'needs_review': 1, 'reviewed': 0, 'not_required': 2})

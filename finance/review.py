@@ -200,12 +200,21 @@ def review_router(database, sandbox=False, initialize=None, after_write=None):
         with connect(database) as db:
             rows = review_rows(db, sandbox)
             counts = {name: sum(status(row) == name for row in rows) for name in ['needs_review', 'reviewed', 'not_required']}
+            # Reuse the ledger projection so all-history review keeps bank-signed
+            # direction, counterparties and confirmed pairs without exposing payloads.
+            if sandbox:
+                from .sandbox_preview import preview_transactions
+                projected = preview_transactions(db, None)
+            else:
+                from .ledger import month_transactions
+                projected = month_transactions(db, None)
+            flows = {row['id']: row['flow'] for row in projected}
             categories = dict(db.execute('SELECT id,name FROM ' + ('preview_categories' if sandbox else 'categories')))
             accounts = dict(db.execute('SELECT id,name FROM accounts'))
             fields = ['id', 'account_id', 'destination_id', 'category_id', 'kind', 'currency', 'merchant', 'notes', 'date', 'account_name', 'pending', 'needs_review', 'source_merchant', 'transfer_pair_id', 'transfer_kind', 'transfer_role', 'transfer_other_account']
             items = [{**{key: row[key] for key in fields}, 'manual_source': row.get('manual_source', 0), 'manual_transaction_id': row.get('manual_transaction_id'), 'amount_minor': abs(row['amount_minor']),
                       'category_name': categories.get(row['category_id']), 'destination_name': accounts.get(row['destination_id']),
-                      'review_status': status(row)} for row in rows]
+                      'review_status': status(row), 'flow': flows[row['id']]} for row in rows]
             return {'counts': counts, 'uncategorized': sum(not row['transfer_pair_id'] and row['category_id'] is None and row['kind'] in {'expense', 'income', 'refund'} for row in rows),
                     'items': items,
                     'rows': [{'id': row['id'], 'review_status': status(row)} for row in rows],

@@ -53,7 +53,11 @@ class TransferTests(TestCase):
         self.assertEqual(after['income_minor'], 0)
         self.assertEqual(after['spending']['eligible_ids'], [])
         self.assertTrue(all(row['transfer_pair_id'] for row in after['transactions']))
-        self.assertEqual(self.client.get('/api/plaid/sandbox/preview/review').json()['counts']['needs_review'], 0)
+        history = self.client.get('/api/plaid/sandbox/preview/review').json()
+        self.assertEqual(history['counts']['needs_review'], 0)
+        self.assertEqual({row['id']: row['flow'] for row in history['items']},
+                         {row['id']: row['flow'] for row in after['transactions']})
+        self.assertTrue(all(row['flow']['basis'] == 'confirmed' for row in history['items']))
         self.assertEqual(before['net_worth_minor'], after['net_worth_minor'])
         with connect(self.path) as db:
             self.assertEqual(records, [tuple(row) for row in db.execute('SELECT * FROM transactions ORDER BY id')])
