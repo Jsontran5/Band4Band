@@ -21,7 +21,14 @@ def initialize_review(db):
         id INTEGER PRIMARY KEY,merchant TEXT NOT NULL,account_id TEXT,match_kind TEXT NOT NULL,
         kind TEXT NOT NULL,category_id INTEGER,active INTEGER NOT NULL DEFAULT 1,
         direction TEXT NOT NULL DEFAULT 'either' CHECK(direction IN ('either','in','out')))""")
-    if 'direction' not in {row[1] for row in db.execute('PRAGMA table_info(merchant_rules)')}:
+    upgrade_rule_direction(db)
+
+
+def upgrade_rule_direction(db):
+    # Upgrade an existing table only. Missing current-schema tables must remain
+    # detectable as corruption during backup/restore validation.
+    columns = {row[1] for row in db.execute('PRAGMA table_info(merchant_rules)')}
+    if columns and 'direction' not in columns:
         db.execute("ALTER TABLE merchant_rules ADD COLUMN direction TEXT NOT NULL DEFAULT 'either' CHECK(direction IN ('either','in','out'))")
 
 

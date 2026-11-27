@@ -39,6 +39,44 @@ class ReviewTests(TestCase):
         self.assertEqual(preview.status_code, 200, preview.text)
         return self.client.post(self.prefix + '/apply', json={**payload, 'preview_token': preview.json()['preview_token']})
 
+    def test_existing_workspaces_upgrade_rule_direction_without_losing_rules(self):
+        # Existing workspaces already have a current user_version, so their
+        # normal initialization must still apply additive review migrations.
+        for prefix, path in [
+            ('/api/plaid/sandbox/preview', self.path),
+            ('/api/plaid/combined-sandbox/preview', self.database.with_suffix('.plaid-combined-sandbox.db')),
+            ('/api/plaid/investments-sandbox/preview', self.database.with_suffix('.plaid-investments-sandbox.db')),
+            ('/api/plaid/live/preview', self.database.with_suffix('.plaid-live.db')),
+        ]:
+            with self.subTest(workspace=prefix):
+                response = self.client.get(prefix, params={'month': '2026-11'})
+                self.assertEqual(response.status_code, 200, response.text)
+                with connect(path, write=True) as db:
+                    db.execute("INSERT INTO merchant_rules(merchant,match_kind,kind,active) VALUES ('legacy','transfer','expense',1)")
+                    db.execute('ALTER TABLE merchant_rules DROP COLUMN direction')
+                    version = db.execute('PRAGMA user_version').fetchone()[0]
+                review = self.client.get(prefix+'/review')
+                self.assertEqual(review.status_code, 200, review.text)
+                self.assertEqual(review.json()['rules'][0]['direction'], 'either')
+                payload = {'action': {'kind': 'expense', 'rule': {'merchant': 'Venmo',
+                    'match_kind': 'transfer', 'direction': 'out', 'future': True}}}
+                preview = self.client.post(prefix+'/review/preview', json=payload)
+                self.assertEqual(preview.status_code, 200, preview.text)
+                saved = self.client.post(prefix+'/review/apply', json={**payload, 'preview_token': preview.json()['preview_token']})
+                self.assertEqual(saved.status_code, 200, saved.text)
+                with connect(path) as db:
+                    self.assertEqual(db.execute('SELECT COUNT(*) FROM merchant_rules').fetchone()[0], 2)
+                    self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], version)
+        from finance.db import initialize
+        with connect(self.database, write=True) as db:
+            db.execute("INSERT INTO merchant_rules(merchant,match_kind,kind) VALUES ('manual legacy','expense','expense')")
+            db.execute('ALTER TABLE merchant_rules DROP COLUMN direction')
+        initialize(self.database)
+        initialize(self.database)
+        review = self.client.get('/api/review')
+        self.assertEqual(review.status_code, 200, review.text)
+        self.assertEqual(review.json()['rules'][0]['direction'], 'either')
+
     def test_direction_rules_separate_venmo_and_future_imports(self):
         with connect(self.path, write=True) as db:
             save_transactions(db, [{**self.tx('venmo-out', 10), 'name': 'Venmo'},

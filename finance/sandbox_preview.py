@@ -12,7 +12,7 @@ from .ledger import monthly_activity, totals
 from .spending import previous_month, spending_report
 from .analytics import analytics_router
 from .balance_history import account_observations, banking_estimates, snapshot_history
-from .review import initialize_review, mark, review_router
+from .review import initialize_review, upgrade_rule_direction, mark, review_router
 from .transfers import initialize_transfers, project_transfers, require_unlinked
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -44,6 +44,7 @@ def initialize_preview(db):
     initialize_budget(db)
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version in {7, 8, 9, 10, 11, 12, 13, 14}:
+        upgrade_rule_direction(db)
         from .account_names import initialize_names
         initialize_names(db)
         if version == 7:

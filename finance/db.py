@@ -108,4 +108,6 @@ def initialize(path: Path):
             raise RuntimeError(f"Unsupported database version: {version}")
         from .budgeting import initialize_budget
         initialize_budget(db)
+        from .review import upgrade_rule_direction
+        upgrade_rule_direction(db)
 
