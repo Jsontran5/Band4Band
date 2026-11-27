@@ -2,13 +2,15 @@ import { trapDialogFocus } from './dialogFocus'
 import { useEffect, useRef, useState } from 'react'
 import {dateInPeriod,type DateBounds} from './reportDates'
 
+type Direction = 'either' | 'in' | 'out'
+const directionLabels:Record<Direction,string>={either:'Either direction',in:'Incoming',out:'Outgoing'}
 type Kind = 'expense' | 'income' | 'refund' | 'transfer' | 'investment'
 type Tx = { id: number; merchant: string; source_merchant?: string; kind: Kind; account_id: number; category_id: number | null; date?:string }
 type Category = { id: number; name: string; kind: string; archived?:number }
 type Request = <T>(path: string, method?: string, body?: object, signal?: AbortSignal) => Promise<T>
-type Rule = { id: number; merchant: string; kind: Kind; category_id: number | null; account_id: string | null; active: number }
+type Rule = { id: number; merchant: string; kind: Kind; category_id: number | null; account_id: string | null; active: number; direction: Direction }
 type ReviewData = { rows: { id: number; review_status: string }[]; rules: Rule[]; items: Tx[] }
-type Batch = { ids: number[]; action: { operation: string; kind?: Kind; category_id?: number | null; rule?: { merchant: string; account_id: number | null; match_kind: Kind; future: boolean } } }
+type Batch = { ids: number[]; action: { operation: string; kind?: Kind; category_id?: number | null; rule?: { merchant: string; account_id: number | null; match_kind: Kind; direction: Direction; future: boolean } } }
 type Preview = { preview_token: string; matched: number; applicable: number; rows: { id: number; merchant: string; date: string; account_name: string; kind: string; skip_reason: string | null }[] }
 const labels: Record<Kind, string> = { expense: 'Expense', income: 'Income', refund: 'Refund', transfer: 'Transfer', investment: 'Investment activity' }
 
@@ -28,6 +30,7 @@ export function TransactionReview<T extends Tx>({ path, request, transactions, c
   const [merchant, setMerchant] = useState('')
   const [account, setAccount] = useState(0)
   const [matchKind, setMatchKind] = useState<Kind>('expense')
+  const [direction,setDirection]=useState<Direction>('either')
   const [future, setFuture] = useState(false)
   const [preview, setPreview] = useState<{ result: Preview; batch: Batch }>()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -43,7 +46,7 @@ export function TransactionReview<T extends Tx>({ path, request, transactions, c
     const first = (allDates ? data?.items ?? [] : transactions).find(tx => selected.includes(tx.id))
     setKind(first?.kind ?? 'expense'); setCategory(first?.category_id ?? 0)
     setMerchant(first?.source_merchant ?? first?.merchant ?? ''); setMatchKind(first?.kind ?? 'expense')
-    setAccount(first?.account_id ?? 0); setFuture(false); setPreview(undefined); setError(''); setOperation(next)
+    setAccount(first?.account_id ?? 0); setDirection('either'); setFuture(false); setPreview(undefined); setError(''); setOperation(next)
   }
   async function run(work: () => Promise<void>) {
     setBusy(true); setError('')
@@ -54,7 +57,7 @@ export function TransactionReview<T extends Tx>({ path, request, transactions, c
     if (action.operation === 'classify') {
       action.kind = kind; action.category_id = kind === 'transfer' || kind === 'investment' ? null : category || null
     }
-    if (operation === 'rule') action.rule = { merchant, account_id: account || null, match_kind: matchKind, future }
+    if (operation === 'rule') action.rule = { merchant, account_id: account || null, match_kind: matchKind, direction, future }
     return { ids: operation === 'rule' ? [] : selected, action }
   }
   const statuses = new Map(data?.rows.map(row => [row.id, row.review_status]))
@@ -70,8 +73,8 @@ export function TransactionReview<T extends Tx>({ path, request, transactions, c
       <button className="secondary small" disabled={!selected.length} onClick={() => setSelected([])}>Clear selection</button><span className="muted" role="status">{selected.length} selected</span></div>
       {selected.length > 0 && <div className="bulk-actions"><button className="primary small" onClick={() => start('classify')}>Classify selected</button><button className="secondary small" onClick={() => start('review')}>Mark reviewed</button><button className="secondary small" onClick={() => start('flag')}>Flag for review</button></div>}
     </div>}
-    {!!data?.rules.length && <details className="merchant-rules"><summary>Merchant rules · {data.rules.length}</summary><p className="analytics-note">Enabled rules apply on future imports. Disabling one keeps existing classifications. Exact merchant matches only; account-specific rules take priority.</p>
-      <div className="rules-scroll">{data.rules.map(rule => <div className="rule-row" key={rule.id}><div><strong>{rule.merchant}</strong><small>{rule.account_id === null ? 'All accounts' : 'One account'} · {labels[rule.kind]} · {categories.find(item => item.id === rule.category_id)?.name ?? 'No category'}</small></div>
+    {!!data?.rules.length && <details className="merchant-rules"><summary>Merchant rules · {data.rules.length}</summary><p className="analytics-note">Enabled rules apply on future imports. Disabling one keeps existing classifications. Exact merchant matches only; Account-specific rules take priority, then direction-specific rules.</p>
+      <div className="rules-scroll">{data.rules.map(rule => <div className="rule-row" key={rule.id}><div><strong>{rule.merchant}</strong><small>{rule.account_id === null ? 'All accounts' : 'One account'} · {directionLabels[rule.direction??'either']} · {labels[rule.kind]} · {categories.find(item => item.id === rule.category_id)?.name ?? 'No category'}</small></div>
         <label className="checkbox"><input type="checkbox" aria-label={'Enable rule for ' + rule.merchant} checked={!!rule.active} disabled={busy} onChange={event => {
           const active = event.target.checked
           void run(async () => { await request(path + '/rules/' + rule.id, 'PUT', { active }); setAttempt(value => value + 1) })
@@ -84,6 +87,8 @@ export function TransactionReview<T extends Tx>({ path, request, transactions, c
             <label>Exact imported merchant or description<input aria-label="Rule merchant" required maxLength={120} value={merchant} onChange={event => setMerchant(event.target.value)} /></label>
             <label>Account scope<select aria-label="Rule account scope" value={account} onChange={event => setAccount(Number(event.target.value))}><option value={0}>All accounts</option>{accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
             <label>Match current type<select aria-label="Rule match type" value={matchKind} onChange={event => setMatchKind(event.target.value as Kind)}>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label>Money direction<select aria-label="Rule money direction" value={direction} onChange={event=>setDirection(event.target.value as Direction)}>{Object.entries(directionLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+            <p className="muted">Incoming and outgoing refer to money moving into or out of the account, independent of its transaction type.</p>
             <p className="muted">Preview searches all saved dates in this workspace. Individual edits are preserved. An ambiguous credit appears as Refund until classified.</p>
           </>}
           {(operation === 'classify' || operation === 'rule') && <>

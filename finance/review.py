@@ -19,7 +19,10 @@ def initialize_review(db):
         origin TEXT NOT NULL CHECK(origin IN ('user','rule')),updated_at TEXT NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS merchant_rules (
         id INTEGER PRIMARY KEY,merchant TEXT NOT NULL,account_id TEXT,match_kind TEXT NOT NULL,
-        kind TEXT NOT NULL,category_id INTEGER,active INTEGER NOT NULL DEFAULT 1)""")
+        kind TEXT NOT NULL,category_id INTEGER,active INTEGER NOT NULL DEFAULT 1,
+        direction TEXT NOT NULL DEFAULT 'either' CHECK(direction IN ('either','in','out')))""")
+    if 'direction' not in {row[1] for row in db.execute('PRAGMA table_info(merchant_rules)')}:
+        db.execute("ALTER TABLE merchant_rules ADD COLUMN direction TEXT NOT NULL DEFAULT 'either' CHECK(direction IN ('either','in','out'))")
 
 
 def mark(db, identifier, state='reviewed', origin='user'):
@@ -76,6 +79,7 @@ class RuleMatch(BaseModel):
     merchant: str = Field(min_length=1, max_length=120)
     account_id: int | None = Field(default=None, gt=0)
     match_kind: KINDS
+    direction: Literal['either', 'in', 'out'] = 'either'
     future: bool = False
 
 
@@ -90,6 +94,15 @@ class Batch(BaseModel):
     ids: list[int] = Field(default_factory=list, max_length=10000)
     action: Action
     preview_token: str | None = None
+
+
+def matches_direction(row, direction, sandbox):
+    if direction == 'either':
+        return True
+    if row['amount_minor'] == 0:
+        return False
+    incoming = row['amount_minor'] < 0 if sandbox else row['kind'] in {'income', 'refund'}
+    return direction == ('in' if incoming else 'out')
 
 
 def matches(row, merchant, account_id, kind):
@@ -145,7 +158,7 @@ def apply_rules(db, sandbox, source_ids):
             if str(row['source_id']) in wanted and row['origin'] == 'rule' and ((row['amount_minor'] > 0 and row['kind'] in {'income', 'refund'}) or (row['amount_minor'] < 0 and row['kind'] == 'expense')):
                 db.execute('DELETE FROM preview_edits WHERE transaction_id=?', (row['source_id'],))
                 db.execute('DELETE FROM transaction_reviews WHERE transaction_id=?', (row['source_id'],))
-    rules = [dict(row) for row in db.execute('SELECT * FROM merchant_rules WHERE active=1 ORDER BY account_id IS NULL,id')]
+    rules = [dict(row) for row in db.execute("SELECT * FROM merchant_rules WHERE active=1 ORDER BY account_id IS NULL,direction='either',id")]
     if not rules:
         return
     for row in review_rows(db, sandbox):
@@ -158,7 +171,7 @@ def apply_rules(db, sandbox, source_ids):
                 source_kind = 'refund' if source_kind == 'credit' else source_kind
             else:
                 source_kind = row['kind']
-            if normalized(row['source_merchant']) != normalized(rule['merchant']) or (rule['account_id'] is not None and str(row['source_account']) != rule['account_id']) or source_kind != rule['match_kind']:
+            if normalized(row['source_merchant']) != normalized(rule['merchant']) or (rule['account_id'] is not None and str(row['source_account']) != rule['account_id']) or source_kind != rule['match_kind'] or not matches_direction(row, rule['direction'], sandbox):
                 continue
             action = Action(kind=rule['kind'], category_id=rule['category_id'])
             if reason(db, row, action, sandbox, rule=True) is None:
@@ -180,7 +193,7 @@ def review_router(database, sandbox=False, initialize=None, after_write=None):
         if action.rule:
             if action.operation != 'classify' or not normalized(action.rule.merchant):
                 raise HTTPException(422, 'A merchant rule needs a merchant and classification.')
-            rows = [row for row in rows if matches(row, action.rule.merchant, action.rule.account_id, action.rule.match_kind)]
+            rows = [row for row in rows if matches(row, action.rule.merchant, action.rule.account_id, action.rule.match_kind) and matches_direction(row, action.rule.direction, sandbox)]
         else:
             wanted = set(batch.ids)
             if not wanted or any(identifier <= 0 for identifier in wanted):
@@ -248,11 +261,11 @@ def review_router(database, sandbox=False, initialize=None, after_write=None):
                     if not account:
                         raise HTTPException(422, 'Choose an existing account.')
                     source_account = str(account['id'])
-                if db.execute('SELECT 1 FROM merchant_rules WHERE merchant=? AND account_id IS ? AND match_kind=? AND active=1',
-                              (normalized(match.merchant), source_account, match.match_kind)).fetchone():
+                if db.execute('SELECT 1 FROM merchant_rules WHERE merchant=? AND account_id IS ? AND match_kind=? AND direction=? AND active=1',
+                              (normalized(match.merchant), source_account, match.match_kind, match.direction)).fetchone():
                     raise HTTPException(409, 'This merchant rule already exists. Disable it before replacing it with a different match.')
-                db.execute('INSERT INTO merchant_rules(merchant,account_id,match_kind,kind,category_id,active) VALUES (?,?,?,?,?,?)',
-                           (normalized(match.merchant), source_account, match.match_kind, action.kind, action.category_id, int(match.future)))
+                db.execute('INSERT INTO merchant_rules(merchant,account_id,match_kind,kind,category_id,active,direction) VALUES (?,?,?,?,?,?,?)',
+                           (normalized(match.merchant), source_account, match.match_kind, action.kind, action.category_id, int(match.future), match.direction))
             applied = 0
             for row in rows:
                 if row['skip_reason'] is None:
@@ -270,8 +283,8 @@ def review_router(database, sandbox=False, initialize=None, after_write=None):
         with connect(database, write=True) as db:
             if enabled['active']:
                 current = db.execute('SELECT * FROM merchant_rules WHERE id=?', (rule_id,)).fetchone()
-                if current and db.execute('SELECT 1 FROM merchant_rules WHERE merchant=? AND account_id IS ? AND match_kind=? AND active=1 AND id<>?',
-                                          (current['merchant'], current['account_id'], current['match_kind'], rule_id)).fetchone():
+                if current and db.execute('SELECT 1 FROM merchant_rules WHERE merchant=? AND account_id IS ? AND match_kind=? AND direction=? AND active=1 AND id<>?',
+                                          (current['merchant'], current['account_id'], current['match_kind'], current['direction'], rule_id)).fetchone():
                     raise HTTPException(409, 'Disable the other active rule with this exact match first.')
             if not db.execute('UPDATE merchant_rules SET active=? WHERE id=?', (int(enabled['active']), rule_id)).rowcount:
                 raise HTTPException(404, 'Rule not found.')

@@ -39,6 +39,58 @@ class ReviewTests(TestCase):
         self.assertEqual(preview.status_code, 200, preview.text)
         return self.client.post(self.prefix + '/apply', json={**payload, 'preview_token': preview.json()['preview_token']})
 
+    def test_direction_rules_separate_venmo_and_future_imports(self):
+        with connect(self.path, write=True) as db:
+            save_transactions(db, [{**self.tx('venmo-out', 10), 'name': 'Venmo'},
+                                   {**self.tx('venmo-in', -20), 'name': 'Venmo'}], [], [])
+            db.execute("UPDATE transactions SET kind='transfer' WHERE id LIKE 'venmo-%'")
+        def body(direction, kind):
+            return {'action': {'kind': kind, 'rule': {'merchant': 'Venmo',
+                'match_kind': 'transfer', 'direction': direction, 'future': True}}}
+        outgoing = body('out', 'expense')
+        incoming = body('in', 'income')
+        for payload in [outgoing, incoming]:
+            preview = self.client.post(self.prefix+'/preview', json=payload).json()
+            self.assertEqual((preview['matched'], preview['applicable']), (1, 1))
+            self.assertEqual(self.apply(payload).status_code, 200)
+        self.assertEqual(self.apply(incoming).status_code, 409)
+        rules = self.client.get(self.prefix).json()['rules']
+        self.assertEqual({r['direction'] for r in rules}, {'in', 'out'})
+        incoming_id = next(r['id'] for r in rules if r['direction'] == 'in')
+        self.assertEqual(self.client.put(self.prefix+'/rules/'+str(incoming_id), json={'active': False}).status_code, 200)
+        self.assertEqual(self.client.put(self.prefix+'/rules/'+str(incoming_id), json={'active': True}).status_code, 200)
+        with connect(self.path, write=True) as db:
+            save_transactions(db, [{**self.tx('future-out', 30), 'name': 'Venmo',
+                                    'personal_finance_category': {'primary': 'TRANSFER_OUT'}},
+                                   {**self.tx('future-in', -40), 'name': 'Venmo',
+                                    'personal_finance_category': {'primary': 'TRANSFER_IN'}}], [], [])
+            kinds = dict(db.execute("SELECT transaction_id,kind FROM preview_edits"))
+        self.assertEqual(kinds['future-out'], 'expense')
+        self.assertEqual(kinds['future-in'], 'income')
+        invalid = body('sideways', 'expense')
+        self.assertEqual(self.client.post(self.prefix+'/preview', json=invalid).status_code, 422)
+
+    def test_legacy_rules_default_to_either_and_specific_direction_wins(self):
+        from finance.review import initialize_review
+        import sqlite3
+        from contextlib import closing
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.execute('CREATE TABLE merchant_rules(id INTEGER PRIMARY KEY,merchant TEXT NOT NULL,account_id TEXT,match_kind TEXT NOT NULL,kind TEXT NOT NULL,category_id INTEGER,active INTEGER NOT NULL DEFAULT 1)')
+            db.execute("INSERT INTO merchant_rules(merchant,match_kind,kind) VALUES ('venmo','transfer','expense')")
+            initialize_review(db)
+            initialize_review(db)
+            self.assertEqual(db.execute('SELECT direction FROM merchant_rules').fetchone()[0], 'either')
+        broad = {'action': {'kind': 'expense', 'rule': {'merchant': 'Venmo',
+            'match_kind': 'transfer', 'future': True}}}
+        specific = {'action': {'kind': 'income', 'rule': {'merchant': 'Venmo',
+            'match_kind': 'transfer', 'direction': 'in', 'future': True}}}
+        self.assertEqual(self.apply(broad).status_code, 200)
+        self.assertEqual(self.apply(specific).status_code, 200)
+        with connect(self.path, write=True) as db:
+            save_transactions(db, [{**self.tx('priority-in', -12), 'name': 'Venmo',
+                'personal_finance_category': {'primary': 'TRANSFER_IN'}}], [], [])
+            self.assertEqual(db.execute("SELECT kind FROM preview_edits WHERE transaction_id='priority-in'").fetchone()[0], 'income')
+
     def test_history_keeps_ledger_flow_for_all_merchants_and_directions(self):
         fixtures = [
             ('venmo-out', 41.16, 'Venmo', {}),

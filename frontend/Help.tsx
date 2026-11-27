@@ -67,7 +67,7 @@ export const controlHelp: Record<string, string> = {
   'Provider transaction details': 'See the bank-supplied details for this transaction. Availability varies; missing data is not zero.',
   'Raw provider data': 'Inspect the complete saved provider response. This is for reference and does not change the ledger.',
   'Balance chart & history': 'View balances recorded by this app. A single recorded date produces one dot; later observations build the trend.',
-  'New merchant rule': 'Create an exact-merchant classification rule, optionally scoped to an account. Preview affected records before applying it to history or future imports.',
+  'New merchant rule': 'Create an exact-merchant classification rule, optionally scoped to an account and incoming or outgoing money. Direction is independent of transaction type. Preview affected records before applying it to history or future imports.',
   'Select page': 'Select only the transactions on the current page for a bulk action.',
   'Select matching': 'Select transactions matching the current review filters, across pages. Check the selected count before applying an action.',
   'Clear selection': 'Clear the bulk-action selection without changing transactions.',
