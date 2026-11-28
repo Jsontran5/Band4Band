@@ -19,7 +19,7 @@ const cash={...p,cash_equivalent:true,value_minor:1000};
 const foreign={...p,currency:'EUR',value_minor:9000};
 const short={...p,quantity:-1,value_minor:-200};
 const selected=[p,cash,foreign,short,{...short,value_minor:400},{...p,value_minor:null}];
-console.log(JSON.stringify({normal:m(p,total(selected)),cash:m(cash,total(selected)),foreign:m(foreign,total(selected)),short:m(short,total(selected)),
+console.log(JSON.stringify({normal:m(p,total(selected)),crypto:m({...p,quantity:'0.25'},4000),cash:m(cash,total(selected)),foreign:m(foreign,total(selected)),short:m(short,total(selected)),
  missing:m({...p,cost_basis_minor:null,gain_minor:null},4000),zeroBasis:m({...p,cost_basis_minor:0,gain_minor:3000},4000),
  loss:m({...p,gain_minor:-500},4000),zeroUnits:m({...p,quantity:0},4000),blank:m({...p,quantity:' '},4000),
  invalid:m({...p,quantity:'Infinity'},4000),yen:m({...p,currency:'JPY'},4000),empty:m(p,0),
@@ -28,6 +28,8 @@ console.log(JSON.stringify({normal:m(p,total(selected)),cash:m(cash,total(select
             result=json.loads(subprocess.check_output(['node','-e',script,str(Path(folder)/'positionMetrics.js')],text=True))
         self.assertEqual(result['selectedTotal'],4000)
         self.assertEqual(result['normal'],{'averageCost':10,'gain':500,'gainPercent':20,'weightPercent':75})
+        self.assertEqual(result['crypto']['averageCost'],100)
+        self.assertEqual(result['crypto']['gainPercent'],20)
         self.assertEqual(result['cash'],{'averageCost':None,'gain':None,'gainPercent':None,'weightPercent':25})
         self.assertIsNone(result['foreign']['weightPercent'])
         self.assertEqual(result['foreign']['averageCost'],10)

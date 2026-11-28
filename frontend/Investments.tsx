@@ -41,7 +41,7 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
   const activityStart=periodBounds?periodBounds.start??'':start
   const activityEnd=periodBounds?periodBounds.end??'':end
   const [page, setPage] = useState(1)
-  const [holdingPage, setHoldingPage] = useState(1)
+  const [holdingPages,setHoldingPages] = useState<Record<string,number>>({})
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -57,7 +57,7 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
     return () => controller.abort()
   }, [sandbox, live, request, revision])
 
-  useEffect(() => { setPage(1); setHoldingPage(1) }, [account, search, kind, activityStart, activityEnd, revision])
+  useEffect(() => { setPage(1); setHoldingPages({}) }, [account, search, kind, activityStart, activityEnd, revision])
   useEffect(() => {
     if (!sandbox || tab !== 'activity') return
     const controller = new AbortController()
@@ -92,7 +92,6 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
   const allHoldings = data.holdings.filter(item => accounts.some(a => a.id === item.account_id))
   const holdings = allHoldings.filter(item => !search || `${item.name} ${item.ticker ?? ''}`.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => (b.value_minor ?? -Infinity) - (a.value_minor ?? -Infinity))
-  const visible = holdings.slice((holdingPage - 1) * 12, holdingPage * 12)
   const exposure = new Map<string, number>()
   allHoldings.filter(positiveUsdPosition).forEach(item => {
     const name = item.cash_equivalent ? 'Cash & equivalents' : nameOf(item.type)
@@ -109,6 +108,28 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
     if (value == null || !currency || !Number.isFinite(Number(value))) return '—'
     try { return new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 8 }).format(Number(value)) }
     catch { return quantity(value) + ' ' + currency }
+  }
+
+  function holdingRow(item:Holding) {
+            const metrics=positionMetrics(item,allocationTotal)
+            const shares=['equity','etf','mutual fund','mutual_fund'].includes(item.type??'')
+            const unitLabel=shares?'Shares':'Units'
+            return <details className="investment-row" key={item.account_id + ':' + item.security_id}>
+            <summary><div><strong>{item.name}</strong><small>{item.ticker ?? nameOf(item.type)} · {accounts.find(a => a.id === item.account_id)?.name}</small></div><div className="investment-row-value"><strong className="numeric">{format(item.value_minor, item.currency)}</strong><small>{quantity(item.quantity)} {unitLabel.toLowerCase()}</small>{metrics.gain!==null&&<small className={'position-return '+(metrics.gain<0?'negative':metrics.gain>0?'positive':'')} aria-label="Unrealized gain or loss">Unrealized {signedGain(metrics.gain,item.currency)}{metrics.gainPercent!==null?' ('+(metrics.gainPercent>0?'+':'')+percent(metrics.gainPercent)+')':''}</small>}</div></summary>
+            <div className="investment-expanded"><dl className="investment-facts">
+              <div><dt>{unitLabel}</dt><dd className="numeric">{quantity(item.quantity)}</dd></div>
+              <div><dt>Market value</dt><dd className="numeric">{format(item.value_minor,item.currency)}</dd></div>
+              <div><dt>Reported price</dt><dd>{price(item.price, item.currency)}</dd></div>
+              <div><dt>Price as of</dt><dd>{item.price_as_of ?? 'Not supplied'}</dd></div>
+              <div><dt>Cost basis</dt><dd className="numeric">{format(item.cost_basis_minor, item.currency)}</dd></div>
+              <div><dt>Average cost / {shares?'share':'unit'}</dt><dd className="numeric">{item.cash_equivalent?'Not applicable':metrics.averageCost===null?'Not supplied':price(metrics.averageCost,item.currency)}</dd></div>
+              <div><dt>Unrealized gain / loss</dt><dd className={'numeric '+(metrics.gain!==null&&metrics.gain<0?'negative':metrics.gain!==null&&metrics.gain>0?'positive':'')}>{item.cash_equivalent?'Not applicable':metrics.gain===null?'Not supplied':signedGain(metrics.gain,item.currency)}{metrics.gainPercent!==null&&<span className="position-return-percent">{(metrics.gainPercent>0?'+':'')+percent(metrics.gainPercent)}</span>}</dd></div>
+              <div><dt>Weight in selected USD holdings</dt><dd className="numeric">{metrics.weightPercent===null?'Not available':percent(metrics.weightPercent)}</dd></div>
+            </dl>
+              <details className="position-metric-help"><summary>How these numbers work</summary><p className="analytics-note">Average cost is reported total cost basis divided by {unitLabel.toLowerCase()}; it may differ from your original purchase price. Unrealized gain/loss compares this position’s value with its basis, excluding sold positions, separate dividends and fees. It is not lifetime total return. Derived cost and return metrics require a positive position quantity; return percentages require positive basis. Weights use the selected accounts before search and pagination, excluding other currencies, missing values and short positions. Current positions are independent of the reporting period.</p></details>
+              {!item.cash_equivalent&&metrics.gain===null&&<p className="analytics-note position-missing-basis">{item.cost_basis_minor===null?'Your broker has not supplied cost basis for this position, so average cost and unrealized return cannot be calculated. This applies to crypto and stocks alike.':'Unrealized return is unavailable for this position’s quantity or reported values.'}</p>}
+              <small>Retrieved {stamp(item.retrieved_at)} · {item.currency ?? 'Currency not supplied'}. Missing fields are unavailable, not zero.</small><ProviderDetails provider={item.provider} security={item.security} /></div>
+          </details>
   }
 
   return <div className="investments-page">
@@ -131,34 +152,27 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
       <section className="card investment-records" data-view={tab}>
         <div className="section-heading"><ViewSelector label="Investment view" value={tab} onChange={setTab}
           options={[{ value: 'holdings', label: 'Holdings' }, { value: 'activity', label: 'Activity' }]} />
-          <small>{tab === 'holdings' ? `${holdings.length} positions` : `${activity?.total ?? '…'} records`}</small></div>
+          <small>{tab === 'holdings' ? `${holdings.length} ${holdings.length===1?'position':'positions'}` : `${activity?.total ?? '…'} records`}</small></div>
         <div className="filters"><input type="search" aria-label="Search investments" placeholder="Find a security or activity" maxLength={120} value={search} onChange={event => setSearch(event.target.value)} />
           {tab === 'activity' && <><select aria-label="Investment activity type" value={kind} onChange={event => setKind(event.target.value)}><option value="">All activity types</option>{['buy', 'sell', 'cash', 'fee', 'transfer', 'cancel'].map(value => <option key={value} value={value}>{nameOf(value)}</option>)}</select>
             {!periodBounds&&<><label>From<input type="date" aria-label="Investment activity from" value={start} onChange={event => setStart(event.target.value)} /></label><label>Through<input type="date" aria-label="Investment activity through" value={end} onChange={event => setEnd(event.target.value)} /></label></>}</>}
         </div>
         {tab === 'holdings' ? <>
           <p className="analytics-note investment-position-scope">Scope: {weightScope}. Weights include positive USD holdings and cash.</p>
-          <div className="investment-holdings">{visible.map(item => {
-            const metrics=positionMetrics(item,allocationTotal)
-            const shares=['equity','etf','mutual fund','mutual_fund'].includes(item.type??'')
-            const unitLabel=shares?'Shares':'Units'
-            return <details className="investment-row" key={item.account_id + ':' + item.security_id}>
-            <summary><div><strong>{item.name}</strong><small>{item.ticker ?? nameOf(item.type)} · {data.accounts.find(a => a.id === item.account_id)?.name}</small></div><div className="investment-row-value"><strong className="numeric">{format(item.value_minor, item.currency)}</strong><small>{quantity(item.quantity)} {unitLabel.toLowerCase()}</small>{metrics.gain!==null&&<small className={'position-return '+(metrics.gain<0?'negative':metrics.gain>0?'positive':'')} aria-label="Unrealized gain or loss">Unrealized {signedGain(metrics.gain,item.currency)}{metrics.gainPercent!==null?' ('+(metrics.gainPercent>0?'+':'')+percent(metrics.gainPercent)+')':''}</small>}</div></summary>
-            <div className="investment-expanded"><dl className="investment-facts">
-              <div><dt>{unitLabel}</dt><dd className="numeric">{quantity(item.quantity)}</dd></div>
-              <div><dt>Market value</dt><dd className="numeric">{format(item.value_minor,item.currency)}</dd></div>
-              <div><dt>Reported price</dt><dd>{price(item.price, item.currency)}</dd></div>
-              <div><dt>Price as of</dt><dd>{item.price_as_of ?? 'Not supplied'}</dd></div>
-              <div><dt>Cost basis</dt><dd className="numeric">{format(item.cost_basis_minor, item.currency)}</dd></div>
-              <div><dt>Average cost / {shares?'share':'unit'}</dt><dd className="numeric">{item.cash_equivalent?'Not applicable':metrics.averageCost===null?'Not supplied':price(metrics.averageCost,item.currency)}</dd></div>
-              <div><dt>Unrealized gain / loss</dt><dd className={'numeric '+(metrics.gain!==null&&metrics.gain<0?'negative':metrics.gain!==null&&metrics.gain>0?'positive':'')}>{item.cash_equivalent?'Not applicable':metrics.gain===null?'Not supplied':signedGain(metrics.gain,item.currency)}{metrics.gainPercent!==null&&<span className="position-return-percent">{(metrics.gainPercent>0?'+':'')+percent(metrics.gainPercent)}</span>}</dd></div>
-              <div><dt>Weight in selected USD holdings</dt><dd className="numeric">{metrics.weightPercent===null?'Not available':percent(metrics.weightPercent)}</dd></div>
-            </dl>
-              <details className="position-metric-help"><summary>How these numbers work</summary><p className="analytics-note">Average cost is reported total cost basis divided by {unitLabel.toLowerCase()}; it may differ from your original purchase price. Unrealized gain/loss compares this position’s value with its basis, excluding sold positions, separate dividends and fees. It is not lifetime total return. Derived cost and return metrics require a positive position quantity; return percentages require positive basis. Weights use the selected accounts before search and pagination, excluding other currencies, missing values and short positions. Current positions are independent of the reporting period.</p></details>
-              <small>Retrieved {stamp(item.retrieved_at)} · {item.currency ?? 'Currency not supplied'}. Missing fields are unavailable, not zero.</small><ProviderDetails provider={item.provider} security={item.security} /></div>
-          </details>})}</div>
-          {!holdings.length && <p className="empty">No holdings match this view.</p>}
-          {holdings.length > 12 && <div className="pagination"><button className="secondary small" disabled={holdingPage === 1} onClick={() => setHoldingPage(value => value - 1)}>Previous</button><small>Page {holdingPage} of {Math.ceil(holdings.length / 12)}</small><button className="secondary small" disabled={holdingPage * 12 >= holdings.length} onClick={() => setHoldingPage(value => value + 1)}>Next</button></div>}
+          <div className="investment-account-groups">{accounts.map(owner=>{
+            const rows=holdings.filter(item=>item.account_id===owner.id)
+            const allCount=allHoldings.filter(item=>item.account_id===owner.id).length
+            if(search&&!rows.length)return null
+            const page=Math.min(holdingPages[owner.id]??1,Math.max(1,Math.ceil(rows.length/12)))
+            return <details className="investment-account-group" key={owner.id} open>
+              <summary className="investment-account-heading"><div><h3>{owner.name}</h3><small>{nameOf(owner.subtype)} · {rows.length}{search?' of '+allCount:''} {(search?allCount:rows.length)===1?'position':'positions'}</small></div><div className="investment-account-balance"><small>Current saved balance</small><strong className="numeric">{format(owner.current_minor,owner.currency)}</strong>{owner.currency&&<small>{owner.currency}</small>}</div></summary>
+              <div className="investment-account-positions"><div className="investment-holdings">{rows.slice((page-1)*12,page*12).map(holdingRow)}</div>
+                {!rows.length&&<p className="empty">No holdings reported for this account.</p>}
+                {rows.length>12&&<div className="pagination"><button className="secondary small" aria-label={'Previous holdings for '+owner.name} disabled={page===1} onClick={()=>setHoldingPages(current=>({...current,[owner.id]:page-1}))}>Previous</button><small>Page {page} of {Math.ceil(rows.length/12)}</small><button className="secondary small" aria-label={'Next holdings for '+owner.name} disabled={page*12>=rows.length} onClick={()=>setHoldingPages(current=>({...current,[owner.id]:page+1}))}>Next</button></div>}
+              </div>
+            </details>
+          })}</div>
+          {!holdings.length&&!!search&&<p className="empty">No holdings match this view.</p>}
         </> : <>
           <p className="muted">Investment activity is separate from everyday spending. Positive amounts use cash; negative amounts add cash. Shares and cash changes are reported by the broker.</p>
           {loading && <p role="status">Loading activity…</p>}{activityError && <p className="notice" role="alert">{activityError}<button className="secondary small" onClick={() => setRevision(value => value + 1)}>Retry</button></p>}

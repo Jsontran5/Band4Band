@@ -516,3 +516,23 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
   .investment-records[data-view="holdings"] .investment-row > summary { flex-wrap: wrap; }
   .investment-records[data-view="holdings"] .investment-row-value { max-width: 100%; text-align: left; padding-inline-start: 14px; }
 }
+
+.investment-account-groups { display: grid; gap: 20px; }
+.investment-account-group { border: 1px solid var(--line); border-radius: 14px; overflow: clip; }
+.investment-account-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 18px; background: var(--field); cursor: pointer; list-style: none; border-inline-start: 3px solid var(--accent); }
+.investment-account-heading::-webkit-details-marker { display: none; }
+.investment-account-heading > div { min-width: 0; overflow-wrap: anywhere; }
+.investment-account-heading h3 { margin: 0 0 6px; font-size: 1rem; }
+.investment-account-heading h3::before { content: '›'; display: inline-block; width: 16px; color: var(--muted); }
+.investment-account-group[open] > .investment-account-heading h3::before { content: '⌄'; }
+.investment-account-heading small { display: block; color: var(--muted); }
+.investment-account-balance { text-align: right; flex-shrink: 0; }
+.investment-account-balance strong { display: block; margin-block: 4px; }
+.investment-account-positions { padding: 0 14px 14px; }
+.investment-account-positions .investment-row:first-child { border-top: 0; }
+.position-missing-basis { margin-block: 12px; }
+@media(max-width:540px) {
+  .investment-account-heading { flex-direction: column; gap: 12px; padding: 14px; }
+  .investment-account-balance { text-align: left; padding-inline-start: 16px; }
+  .investment-account-positions { padding-inline: 8px; }
+}
