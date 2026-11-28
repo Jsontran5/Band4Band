@@ -96,6 +96,22 @@ class InvestmentTests(TestCase):
             self.assertEqual(tuple(db.execute('SELECT item_id,cursor FROM connection').fetchone()), ('original-item', 'bank-cursor'))
         self.assertEqual([call[0] for call in self.calls], ['/investments/holdings/get', '/investments/transactions/get'])
 
+    def test_crypto_cash_equivalent_flag_does_not_suppress_unrealized_return(self):
+        # Some institution metadata flags liquid crypto as cash-equivalent.
+        # Its explicit cryptocurrency type must retain position analytics.
+        self.holdings['securities'][0].update(type='cryptocurrency', is_cash_equivalent=True)
+        self.holdings['holdings'][0].update(quantity='0.5', institution_value=250, cost_basis=400)
+        self.assertEqual(self.sync().status_code, 200)
+        rows = self.client.get('/api/plaid/sandbox/investments').json()['holdings']
+        crypto = next(row for row in rows if row['security_id'] == 'fund')
+        self.assertFalse(crypto['cash_equivalent'])
+        self.assertEqual(crypto['gain_minor'], -15000)
+        self.assertEqual(crypto['cost_basis_minor'], 40000)
+        self.assertTrue(crypto['security']['is_cash_equivalent'])
+        cash = next(row for row in rows if row['security_id'] == 'cash')
+        self.assertTrue(cash['cash_equivalent'])
+        self.assertIsNone(cash['gain_minor'])
+
     def test_null_unknown_currency_and_sold_positions(self):
         self.holdings['holdings'][0].update(iso_currency_code=None, unofficial_currency_code='TESTCOIN', cost_basis=None)
         self.assertEqual(self.sync().status_code, 200)

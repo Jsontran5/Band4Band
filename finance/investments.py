@@ -114,7 +114,11 @@ def project_investments(db):
         currency = payload.get('iso_currency_code')
         value = money_minor(payload.get('institution_value'), currency)
         basis = money_minor(payload.get('cost_basis'), currency)
-        cash = security.get('type') == 'cash' or bool(security.get('is_cash_equivalent'))
+        # Explicit crypto positions retain investment analytics even when the
+        # institution also marks them liquid/cash-equivalent. Keep raw metadata.
+        cash = security.get('type') != 'cryptocurrency' and (
+            security.get('type') == 'cash' or bool(security.get('is_cash_equivalent'))
+        )
         holdings.append({'account_id': row['account_id'], 'security_id': row['security_id'],
                          'name': security.get('name') or 'Unidentified security', 'ticker': security.get('ticker_symbol'),
                          'type': security.get('type'), 'cash_equivalent': cash,
