@@ -16,7 +16,7 @@ def seed(database):
     with connect(database.with_suffix('.plaid-live.db'),write=True) as db:
         original=dict(db.execute("SELECT * FROM accounts WHERE type='investment' LIMIT 1").fetchone())
         template=dict(db.execute('SELECT * FROM investment_holdings LIMIT 1').fetchone())
-        for identifier,name,balance,subtype in [('qa-roth','Retirement Roth IRA with a long account display name',200000,'roth'),('qa-crypto','Crypto investing account',200000,'crypto exchange'),('qa-empty','Investment account awaiting holdings',0,'brokerage')]:
+        for identifier,name,balance,subtype in [('qa-roth','Robinhood Roth IRA with a long synthetic account display name',200000,'roth'),('qa-crypto','Robinhood Crypto',200000,'crypto exchange'),('qa-empty','Investment account awaiting holdings',0,'brokerage')]:
             account={**original,'id':identifier,'name':name,'current_minor':balance,'subtype':subtype}
             columns=','.join(account)
             db.execute('INSERT INTO accounts('+columns+') VALUES ('+','.join('?' for _ in account)+')',tuple(account.values()))

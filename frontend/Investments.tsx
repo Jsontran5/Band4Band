@@ -4,6 +4,7 @@ import type {DateBounds} from './reportDates'
 import { recordedHistory } from './recordedHistory'
 import { SnapshotGuide } from './BankingHistory'
 import { ViewSelector } from './ViewSelector'
+import {readInvestmentOrder,orderInvestmentAccounts,moveInvestmentAccount} from './investmentAccountOrder'
 import {positionMetrics,positiveUsdHoldings,positiveUsdPosition} from './positionMetrics'
 
 type Request = <T>(path: string, method?: string, body?: object, signal?: AbortSignal) => Promise<T>
@@ -26,10 +27,17 @@ function ProviderDetails({ provider, security }: { provider: object; security: o
   return <details className="investment-provider"><summary>Provider details</summary><pre>{JSON.stringify({ record: provider, security }, null, 2)}</pre></details>
 }
 
-export function Investments({ sandbox, managed, live, request, money, openBank, onChanged, openTestScenario, periodBounds }: {
-  sandbox: boolean; managed?: boolean; live?: boolean; request: Request; money: Money; openBank: () => void; onChanged: () => void; openTestScenario?: () => void; periodBounds?: DateBounds
+export function Investments({ sandbox, managed, live, request, money, openBank, onChanged, openTestScenario, periodBounds, preferenceKey = live ? 'live' : 'sandbox' }: {
+  sandbox: boolean; managed?: boolean; live?: boolean; request: Request; money: Money; openBank: () => void; onChanged: () => void; openTestScenario?: () => void; periodBounds?: DateBounds; preferenceKey?:string
 }) {
   const path = live ? '/plaid/live/investments' : sandboxPath
+  const orderKey='finance-investment-account-order:'+preferenceKey
+  const [accountOrder,setAccountOrder]=useState<string[]>(()=>{try{return readInvestmentOrder(localStorage.getItem(orderKey))}catch{return []}})
+  const [orderMessage,setOrderMessage]=useState('')
+  function saveOrder(next:string[]) {
+    setAccountOrder(next)
+    try {if(next.length)localStorage.setItem(orderKey,JSON.stringify(next));else localStorage.removeItem(orderKey);setOrderMessage('Account order saved in this browser.')}catch{setOrderMessage('Order changed for this visit. Browser storage is unavailable.')}
+  }
   const [data, setData] = useState<Portfolio>()
   const [activity, setActivity] = useState<ActivityPage>()
   const [tab, setTab] = useState('holdings')
@@ -85,7 +93,8 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
 
   if (!sandbox) return <section className="card"><h2>Investment sync starts in Sandbox</h2><p className="muted">Choose Sandbox preview in the workspace selector to view and test holdings and investment activity. Your manual accounts remain on Accounts.</p></section>
   if (!data) return <section className="card">{error ? <p className="notice" role="alert">{error}<button className="secondary small" onClick={() => { setError(''); setRevision(value => value + 1) }}>Retry</button></p> : <p role="status">Loading investments…</p>}</section>
-  const accounts = data.accounts.filter(item => !account || item.id === account)
+  const orderedAccounts=orderInvestmentAccounts(data.accounts,accountOrder)
+  const accounts = orderedAccounts.filter(item => !account || item.id === account)
   const usd = accounts.filter(item => item.currency === 'USD')
   const complete = usd.length > 0 && usd.every(item => item.current_minor !== null)
   const total = complete ? usd.reduce((sum, item) => sum + item.current_minor!, 0) : null
@@ -115,7 +124,7 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
             const shares=['equity','etf','mutual fund','mutual_fund'].includes(item.type??'')
             const unitLabel=shares?'Shares':'Units'
             return <details className="investment-row" key={item.account_id + ':' + item.security_id}>
-            <summary><div><strong>{item.name}</strong><small>{item.ticker ?? nameOf(item.type)} · {accounts.find(a => a.id === item.account_id)?.name}</small></div><div className="investment-row-value"><strong className="numeric">{format(item.value_minor, item.currency)}</strong><small>{quantity(item.quantity)} {unitLabel.toLowerCase()}</small>{metrics.gain!==null&&<small className={'position-return '+(metrics.gain<0?'negative':metrics.gain>0?'positive':'')} aria-label="Unrealized gain or loss">Unrealized {signedGain(metrics.gain,item.currency)}{metrics.gainPercent!==null?' ('+(metrics.gainPercent>0?'+':'')+percent(metrics.gainPercent)+')':''}</small>}</div></summary>
+            <summary><div><strong>{item.name}</strong><small>Holding · {item.ticker ?? nameOf(item.type)}{item.ticker?' · '+nameOf(item.type):''}</small></div><div className="investment-row-value"><strong className="numeric">{format(item.value_minor, item.currency)}</strong><small>{quantity(item.quantity)} {unitLabel.toLowerCase()}</small>{metrics.gain!==null&&<small className={'position-return '+(metrics.gain<0?'negative':metrics.gain>0?'positive':'')} aria-label="Unrealized gain or loss">Unrealized {signedGain(metrics.gain,item.currency)}{metrics.gainPercent!==null?' ('+(metrics.gainPercent>0?'+':'')+percent(metrics.gainPercent)+')':''}</small>}</div></summary>
             <div className="investment-expanded"><dl className="investment-facts">
               <div><dt>{unitLabel}</dt><dd className="numeric">{quantity(item.quantity)}</dd></div>
               <div><dt>Market value</dt><dd className="numeric">{format(item.value_minor,item.currency)}</dd></div>
@@ -134,7 +143,7 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
 
   return <div className="investments-page">
     {openTestScenario && <div className="notice"><p>The prepared holdings demo is in the Investments test scenario. Your banking connection stays saved separately.</p><button className="secondary small" onClick={openTestScenario}>Switch to investment demo</button></div>}
-    <div className="filters investment-filters"><label>Investment account<select aria-label="Investment account" value={account} onChange={event => setAccount(event.target.value)}><option value="">All investment accounts</option>{data.accounts.map(item => <option key={item.id} value={item.id}>{item.name} · {nameOf(item.subtype)}</option>)}</select></label></div>
+    <div className="filters investment-filters"><label>Investment account<select aria-label="Investment account" value={account} onChange={event => setAccount(event.target.value)}><option value="">All investment accounts</option>{orderedAccounts.map(item => <option key={item.id} value={item.id}>{item.name} · {nameOf(item.subtype)}</option>)}</select></label></div>
     <div className="portfolio-layout">
     {!data.state?.holdings_at ? <section className="card investment-empty"><h2>Load your existing portfolio</h2><p className="empty">In Bank sync, choose Sync holdings first, then Sync activity for each investment institution. Existing positions load as holdings, without becoming new income or spending.</p></section> : <>
       <div className="investment-overview">
@@ -158,6 +167,11 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
             {!periodBounds&&<><label>From<input type="date" aria-label="Investment activity from" value={start} onChange={event => setStart(event.target.value)} /></label><label>Through<input type="date" aria-label="Investment activity through" value={end} onChange={event => setEnd(event.target.value)} /></label></>}</>}
         </div>
         {tab === 'holdings' ? <>
+          <details className="investment-order"><summary>Arrange accounts</summary>
+            <p className="analytics-note">Move accounts up or down. Saved in this browser for this workspace. Robinhood accounts appear first when no custom order is saved.</p>
+            <ol>{orderedAccounts.map((owner,index)=><li key={owner.id}><span>{owner.name}</span><div><button className="secondary small" aria-label={'Move '+owner.name+' up'} disabled={index===0} onClick={()=>saveOrder(moveInvestmentAccount(orderedAccounts.map(item=>item.id),owner.id,-1))}>↑ Up</button><button className="secondary small" aria-label={'Move '+owner.name+' down'} disabled={index===orderedAccounts.length-1} onClick={()=>saveOrder(moveInvestmentAccount(orderedAccounts.map(item=>item.id),owner.id,1))}>↓ Down</button></div></li>)}</ol>
+            <button className="secondary small" onClick={()=>saveOrder([])}>Reset account order</button><p className="analytics-note" role="status">{orderMessage}</p>
+          </details>
           <p className="analytics-note investment-position-scope">Scope: {weightScope}. Weights include positive USD holdings and cash.</p>
           <div className="investment-account-groups">{accounts.map(owner=>{
             const rows=holdings.filter(item=>item.account_id===owner.id)
@@ -165,8 +179,8 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
             if(search&&!rows.length)return null
             const page=Math.min(holdingPages[owner.id]??1,Math.max(1,Math.ceil(rows.length/12)))
             return <details className="investment-account-group" key={owner.id} open>
-              <summary className="investment-account-heading"><div><h3>{owner.name}</h3><small>{nameOf(owner.subtype)} · {rows.length}{search?' of '+allCount:''} {(search?allCount:rows.length)===1?'position':'positions'}</small></div><div className="investment-account-balance"><small>Current saved balance</small><strong className="numeric">{format(owner.current_minor,owner.currency)}</strong>{owner.currency&&<small>{owner.currency}</small>}</div></summary>
-              <div className="investment-account-positions"><div className="investment-holdings">{rows.slice((page-1)*12,page*12).map(holdingRow)}</div>
+              <summary className="investment-account-heading"><div><span className="investment-account-eyebrow">Investment account</span><h3>{owner.name}</h3><small>{nameOf(owner.subtype)} · {rows.length}{search?' of '+allCount:''} {(search?allCount:rows.length)===1?'position':'positions'}</small></div><div className="investment-account-balance"><small>Current saved balance</small><strong className="numeric">{format(owner.current_minor,owner.currency)}</strong>{owner.currency&&<small>{owner.currency}</small>}</div></summary>
+              <div className="investment-account-positions"><p className="investment-holdings-label">Holdings in this account</p><div className="investment-holdings">{rows.slice((page-1)*12,page*12).map(holdingRow)}</div>
                 {!rows.length&&<p className="empty">No holdings reported for this account.</p>}
                 {rows.length>12&&<div className="pagination"><button className="secondary small" aria-label={'Previous holdings for '+owner.name} disabled={page===1} onClick={()=>setHoldingPages(current=>({...current,[owner.id]:page-1}))}>Previous</button><small>Page {page} of {Math.ceil(rows.length/12)}</small><button className="secondary small" aria-label={'Next holdings for '+owner.name} disabled={page*12>=rows.length} onClick={()=>setHoldingPages(current=>({...current,[owner.id]:page+1}))}>Next</button></div>}
               </div>
