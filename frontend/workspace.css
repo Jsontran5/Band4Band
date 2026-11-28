@@ -506,3 +506,13 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
   .budget-table[data-pending] td:last-child::before { content: 'Posted available'; display: block; color: var(--muted); font-size: .65rem; margin-bottom: 5px; }
   .budget-table[data-pending="true"] td:last-child::before { content: 'Available after pending'; }
 }
+
+/* Keep per-position return details readable beside long security names. */
+.investment-row-value { max-width: 48%; overflow-wrap: anywhere; }
+.position-return { font-variant-numeric: tabular-nums; }
+.position-return-percent { display: block; margin-top: 4px; font-size: .82em; }
+.investment-position-scope { margin-block: 14px; }
+@media (max-width: 540px) {
+  .investment-records[data-view="holdings"] .investment-row > summary { flex-wrap: wrap; }
+  .investment-records[data-view="holdings"] .investment-row-value { max-width: 100%; text-align: left; padding-inline-start: 14px; }
+}
