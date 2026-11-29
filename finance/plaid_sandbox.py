@@ -49,6 +49,9 @@ class PlaidError(Exception):
 
 
 def credentials(directory):
+    from .app_config import requested_mode
+    if requested_mode(directory) in {'demo', 'production'}:
+        return None
     values = {}
     try:
         lines = (directory / ".env").read_text(encoding="utf-8-sig").splitlines()

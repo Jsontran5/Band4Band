@@ -192,7 +192,8 @@ def main():
     with instance_lock() as owner:
         if not owner:
             parser.exit(1, 'Stop Finance before resetting the PIN.\n')
-        DATABASE.with_suffix('.pin-lock.json').unlink(missing_ok=True)
+        from .app_config import active_database
+        active_database(DATABASE).with_suffix('.pin-lock.json').unlink(missing_ok=True)
     print('Local app PIN removed. Financial data is unchanged. Start Finance to set a new PIN.')
 
 

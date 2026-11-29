@@ -24,7 +24,7 @@ from .scenarios import Scenario, sandbox_path, chart_path
 from .debt import manual_debt_router, ManualDebt, DebtSubtype
 from .multi_bank import combined_router
 from .live_setup import live_router
-from .app_config import application_config
+from .app_config import application_config, active_database
 from .app_lock import AppLock, lock_router
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -159,6 +159,11 @@ def validate_transaction(db, tx, today):
 
 def create_app(database: Path = DATABASE, static: Path = ROOT / "dist"):
     app_config = application_config(database.parent.parent)
+    demo = app_config.get('demo', False)
+    if demo:
+        database = active_database(database)
+        from .demo import prepare_demo
+        prepare_demo(database)
     theme_path = database.with_suffix(".theme")
     workspace_path = database.with_suffix(".workspace")
 
@@ -179,7 +184,11 @@ def create_app(database: Path = DATABASE, static: Path = ROOT / "dist"):
     app.include_router(sandbox_router(database))
     app.include_router(investment_sandbox_router(database))
     app.include_router(combined_router(database))
-    live = live_router(database)
+    if demo:
+        from .demo import no_bank_access
+        live = live_router(database, client_factory=no_bank_access)
+    else:
+        live = live_router(database)
     app.include_router(live)
     from .startup import StartupMaintenance
     from .app_config import startup_enabled
@@ -200,6 +209,13 @@ def create_app(database: Path = DATABASE, static: Path = ROOT / "dist"):
 
     @app.middleware("http")
     async def protect_local_writes(request: Request, call_next):
+        if demo and request.url.path.startswith('/api/plaid/'):
+            local_preview = request.url.path.startswith('/api/plaid/live/preview')
+            local_investment = request.method == 'GET' and request.url.path in {
+                '/api/plaid/live/investments', '/api/plaid/live/investments/activity', '/api/plaid/live/investments/cash-flow'}
+            local_debt = request.method == 'GET' and request.url.path.startswith('/api/plaid/live/debt/')
+            if not (local_preview or local_investment or local_debt):
+                return JSONResponse({'detail': 'Bank access is disabled in Demo mode. Your real accounts are separate.'}, status_code=409, headers={'Cache-Control': 'no-store'})
         if app_config['unified'] and (request.url.path.startswith(('/api/plaid/sandbox', '/api/plaid/investments-sandbox', '/api/plaid/combined-sandbox', '/api/sandbox-scenario', '/api/chart-selection/sandbox'))):
             return JSONResponse({'detail': 'Sandbox is available only with APP_ENV=development.'}, status_code=404)
         if request.method in {"POST", "PUT", "PATCH", "DELETE"}:

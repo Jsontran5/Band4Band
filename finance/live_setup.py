@@ -20,7 +20,14 @@ def settings(directory):
         key, separator, value = line.partition('=')
         if separator and key.strip().startswith('PLAID_'):
             values[key.strip()] = value.strip().strip('"').strip("'")
-    return {**values, **{key: value for key, value in os.environ.items() if key.startswith('PLAID_')}}
+    values = {**values, **{key: value for key, value in os.environ.items() if key.startswith('PLAID_')}}
+    from .app_config import requested_mode
+    mode = requested_mode(directory)
+    if mode == 'demo':
+        return {'PLAID_LIVE_ENABLED': 'false'}
+    if mode == 'production':
+        values['PLAID_LIVE_ENABLED'] = 'true'
+    return values
 
 
 def production_credentials(directory):

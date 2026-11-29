@@ -29,8 +29,8 @@ function ProviderDetails({ provider, security }: { provider: object; security: o
   return <details className="investment-provider"><summary>Provider details</summary><pre>{JSON.stringify({ record: provider, security }, null, 2)}</pre></details>
 }
 
-export function Investments({ sandbox, managed, live, request, money, openBank, onChanged, openTestScenario, periodBounds, preferenceKey = live ? 'live' : 'sandbox' }: {
-  sandbox: boolean; managed?: boolean; live?: boolean; request: Request; money: Money; openBank: () => void; onChanged: () => void; openTestScenario?: () => void; periodBounds?: DateBounds; preferenceKey?:string
+export function Investments({ sandbox, managed, live, request, money, openBank, onChanged, openTestScenario, periodBounds, demo=false, preferenceKey = live ? 'live' : 'sandbox' }: {
+  sandbox: boolean; managed?: boolean; live?: boolean; request: Request; money: Money; openBank: () => void; onChanged: () => void; openTestScenario?: () => void; periodBounds?: DateBounds; demo?:boolean; preferenceKey?:string
 }) {
   const path = live ? '/plaid/live/investments' : sandboxPath
   const orderKey='finance-investment-account-order:'+preferenceKey
@@ -208,10 +208,10 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
       </section>
     </>}
     <section className="card investment-sync">
-      <div className="section-heading"><div><h2>Broker-reported investments</h2><small>{managed ? "View sync times for each institution in Bank sync." : <>Holdings: {stamp(data.state?.holdings_at)} / Activity: {stamp(data.state?.activity_at)}</>}</small></div><span className="chip">{live ? 'LIVE DATA' : 'TEST MODE'}</span></div>
-      <p className="muted">Values use the latest data reported by your broker. Holdings can update overnight.</p>
+      <div className="section-heading"><div><h2>{demo?'Sample investments':'Broker-reported investments'}</h2><small>{managed ? demo?"Fictional accounts, separate from your saved finances.":"View sync times for each institution in Bank sync." : <>Holdings: {stamp(data.state?.holdings_at)} / Activity: {stamp(data.state?.activity_at)}</>}</small></div><span className="chip">{demo?'SAMPLE DATA':live ? 'LIVE DATA' : 'TEST MODE'}</span></div>
+      <p className="muted">{demo?'Fictional holdings and activity for exploring the app. No bank connection is used.':'Values use the latest data reported by your broker. Holdings can update overnight.'}</p>
       <div className="investment-actions">{!managed && <><button className="primary" disabled={busy} onClick={() => void sync(false)}>Sync holdings</button><button className="secondary" disabled={busy || !data.accounts.length} onClick={() => void sync(true)}>Sync activity</button>
-        </>}<button className="secondary" disabled={busy} onClick={openBank}>Manage connection</button></div>
+        </>}<button className="secondary" disabled={busy} onClick={openBank}>{demo?'About demo data':'Manage connection'}</button></div>
       {busy && <p role="status">Retrieving investment data…</p>}{error && <p className="notice" role="alert">{error}</p>}{message && <p className="notice" role="status">{message}</p>}
     </section>
     </div>

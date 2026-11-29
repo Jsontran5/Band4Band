@@ -270,6 +270,7 @@ function BalanceHistory({ account, sandbox = false, request }: { account: Accoun
 function App({appLock}:{appLock:LockControls}) {
   const [mode, setMode] = useState<Mode | null>(null)
   const [unified, setUnified] = useState(false)
+  const [demo,setDemo]=useState(false)
   const [startupRunning, setStartupRunning] = useState(false)
   const [manualEditorData, setManualEditorData] = useState<Overview>()
   const [manualOverview, setManualOverview] = useState<Overview>()
@@ -347,8 +348,8 @@ function App({appLock}:{appLock:LockControls}) {
   }, [])
 
   useEffect(() => {
-    apiRequest<{ unified: boolean }>('/app-config').then(async config => {
-      setUnified(config.unified)
+    apiRequest<{ unified: boolean; demo?:boolean }>('/app-config').then(async config => {
+      setUnified(config.unified);setDemo(!!config.demo)
       const workspace = await apiRequest<{ mode: Mode }>('/workspace')
       if (!config.unified) {
         const selected = await apiRequest<{ scenario: Scenario }>('/sandbox-scenario')
@@ -611,14 +612,14 @@ function App({appLock}:{appLock:LockControls}) {
           <Icon name={theme === 'dark' ? 'moon' : 'sun'} /><span className="theme-label">Dark mode</span>
           <span className="switch-track" aria-hidden="true"><SwitchThumb /></span>
         </Switch>
-        <div className="local-status"><i aria-hidden="true" /> Local data</div>
+        <div className="local-status"><i aria-hidden="true" /> {demo?'Demo data':'Local data'}</div>
       </div>
       </div>
     </header>
     <main id="main-content" tabIndex={-1} data-workspace={unified ? 'all-accounts' : mode} data-page={page}>
       <header className="page-header">
-        <div className="page-title"><h1>{page}</h1>
-          {synced && (mode === 'live' || scenario === 'banking') && page !== 'Backup & restore' && <SyncFreshness request={request} revision={revision} open={() => setPage('Bank sync')} />}
+        <div className="page-title"><h1>{page}</h1>{demo&&<span className="chip demo-mode-badge">Demo · Sample data only</span>}
+          {!demo && synced && (mode === 'live' || scenario === 'banking') && page !== 'Backup & restore' && <SyncFreshness request={request} revision={revision} open={() => setPage('Bank sync')} />}
         </div>
         <div className="toolbar">
           <PageHelp page={page} />
@@ -628,11 +629,11 @@ function App({appLock}:{appLock:LockControls}) {
             : <button className="primary with-icon" disabled={!data} onClick={quickAdd}><Icon name="plus" />Add transaction</button>}
         </div>
       </header>
-      <StartupStatus request={request} enabled={unified} showDetails={page === 'Bank sync'} onDetails={() => setPage('Bank sync')} onRunning={setStartupRunning} onChanged={() => setRevision(value => value + 1)} />
-      <RefreshAll request={request} blocked={startupRunning} visible={mode === 'live' && (page === 'Accounts' || page === 'Bank sync')} onChanged={() => setRevision(value => value + 1)} />
+      <StartupStatus request={request} enabled={unified&&!demo} showDetails={page === 'Bank sync'} onDetails={() => setPage('Bank sync')} onRunning={setStartupRunning} onChanged={() => setRevision(value => value + 1)} />
+      <RefreshAll request={request} blocked={startupRunning} visible={!demo && mode === 'live' && (page === 'Accounts' || page === 'Bank sync')} onChanged={() => setRevision(value => value + 1)} />
       {themeError && <p role="alert" className="notice">{themeError}</p>}
       {modeError && <p role="alert" className="notice">{modeError}</p>}
-      {synced && page !== 'Backup & restore' && <details className="workspace-info"><summary><span className="status-dot" />{unified ? 'Your data · Local storage' : mode === 'live' ? 'Live data · Local storage' : 'Test data · Sandbox preview'}<span>About this workspace</span></summary><p>{unified ? 'Connected and manual accounts share this app. Manage connections in Bank sync and manual records in Accounts.' : mode === 'live' ? 'Real financial data stays separate from Sandbox. Manage connection readiness in Bank sync.' : 'Test accounts, categories, and budgets.'} Spending uses posted activity.</p></details>}
+      {synced && page !== 'Backup & restore' && <details className="workspace-info"><summary><span className="status-dot" />{demo?'Demo data · Local storage':unified ? 'Your data · Local storage' : mode === 'live' ? 'Live data · Local storage' : 'Test data · Sandbox preview'}<span>About this workspace</span></summary><p>{demo?'Fictional sample data stored separately from your finances. Demo edits stay here; bank access is disabled.':unified ? 'Connected and manual accounts share this app. Manage connections in Bank sync and manual records in Accounts.' : mode === 'live' ? 'Real financial data stays separate from Sandbox. Manage connection readiness in Bank sync.' : 'Test accounts, categories, and budgets.'} Spending uses posted activity.</p></details>}
       {synced && page !== 'Backup & restore' && page !== 'Investments' && !!ready?.review_count && <p className="notice">{ready.review_count} credit entries need classification as income, refunds, or transfers before they count toward cash flow.</p>}
       {synced && page !== 'Backup & restore' && !!ready?.missing_balance_count && <p className="notice">{ready.missing_balance_count} accounts have no reported balance and are excluded from net worth.</p>}
       {error && <p role="alert" className="notice">{error} <button className="secondary small" onClick={() => setRevision(value => value + 1)}>Retry</button></p>}
@@ -729,8 +730,8 @@ function App({appLock}:{appLock:LockControls}) {
           {isDebt(account.kind) && <DebtDetails live={mode === 'live'} account={unified && account.manual_id ? { ...account, id: account.manual_id } : account} sandbox={synced && !(unified && account.manual_id)} managed={mode === 'live' || scenario === 'combined'} request={request} money={money} parseMoney={parseMoney} revision={revision} onChanged={() => setRevision(value => value + 1)} />}
           <BalanceHistory key={revision} account={unified && account.manual_id ? { ...account, id: account.manual_id } : account} sandbox={synced && !(unified && account.manual_id)} request={request} />
         </>} />}
-      {page === 'Bank sync' && (mode === 'live' || scenario === 'combined' ? <Connections unified={unified} key={mode + scenario} revision={revision} live={mode === 'live'} request={request} onChanged={() => setRevision(value => value + 1)} /> : <BankSync key={scenario} investmentScenario={scenario === 'investments'} openInvestments={() => setPage('Investments')} request={request} money={money} onChanged={() => setRevision(value => value + 1)} />)}
-      {page === 'Investments' && <Investments preferenceKey={mode+':'+scenario} periodBounds={investmentBounds} live={mode === 'live'} key={mode + scenario} sandbox={synced} managed={mode === 'live' || scenario === 'combined'} request={request} money={money} openBank={() => setPage('Bank sync')} openTestScenario={mode === 'sandbox' && scenario === 'banking' ? () => void changeScenario('investments') : undefined} onChanged={() => setRevision(value => value + 1)} />}
+      {page === 'Bank sync' && (demo ? <section className="card"><h2>Demo mode</h2><p>These are fictional sample accounts. Bank connections and sync are disabled.</p><p>Your real accounts, PIN, settings and backups are stored separately. Set APP_MODE=production and restart Finance to return to your own data.</p></section> : mode === 'live' || scenario === 'combined' ? <Connections unified={unified} key={mode + scenario} revision={revision} live={mode === 'live'} request={request} onChanged={() => setRevision(value => value + 1)} /> : <BankSync key={scenario} investmentScenario={scenario === 'investments'} openInvestments={() => setPage('Investments')} request={request} money={money} onChanged={() => setRevision(value => value + 1)} />)}
+      {page === 'Investments' && <Investments demo={demo} preferenceKey={(demo?'demo:':'')+mode+':'+scenario} periodBounds={investmentBounds} live={mode === 'live'} key={mode + scenario} sandbox={synced} managed={mode === 'live' || scenario === 'combined'} request={request} money={money} openBank={() => setPage('Bank sync')} openTestScenario={mode === 'sandbox' && scenario === 'banking' ? () => void changeScenario('investments') : undefined} onChanged={() => setRevision(value => value + 1)} />}
       {page === 'Backup & restore' && <BackupRestore unified={unified} key={mode + scenario} request={request} initialWorkspace={mode === 'live' ? 'live' : synced && scenario === 'combined' ? 'sandbox_combined' : synced && scenario === 'investments' ? 'sandbox_investments' : mode ?? 'personal'} onRestored={() => {
         setData(undefined); setDialog(null); setSelectedTransactions([]); setReviewHistory([]); setReviewHistoryLoaded(false); setReviewStatuses({}); setChartAccountIds(null)
         setAllReviewDates(false); setDrilldown(null); setAccountFilter(0); setCategoryFilter(0); setSearch(''); setTransferFocus(null); setReviewMessage(''); setRevision(value => value + 1)

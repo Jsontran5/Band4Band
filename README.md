@@ -22,7 +22,7 @@ A local-first personal finance app for tracking accounts, transactions, budgets,
 
 1. Install **Python 3.13** and **Node.js 22.12 or later**.
 2. Clone or download this repository. On **Windows**, run **Setup Finance.cmd**. On **macOS**, open Terminal in the project folder and run `bash "Setup Finance.command"`. Setup installs dependencies and builds the frontend.
-3. Copy [.env.example](.env.example) to `.env`. Keep `APP_ENV=production` for the unified **All accounts** interface. Manual accounts work without Plaid credentials.
+3. Copy [.env.example](.env.example) to `.env`. Use `APP_MODE=production` for your own accounts, or `APP_MODE=demo` for isolated sample data. Manual accounts work without Plaid credentials.
 4. Run **Start Finance.cmd** on Windows, or `bash "Start Finance.command"` on macOS. The app opens in your browser and listens only on `127.0.0.1`. Keep its console open while using it.
 
 You can also launch from PowerShell:
@@ -41,6 +41,26 @@ Run `& .\.venv\Scripts\python.exe -m finance.windows_protocol install` in PowerS
 
 Registration applies only to your Windows user and this checkout. Reinstall it after moving the folder; uninstall first from the old location with `& .\.venv\Scripts\python.exe -m finance.windows_protocol uninstall`. The handler accepts only the open action, without URL parameters. Normal desktop/taskbar shortcuts still work. This registration is optional and is not installed by setup or Git pull.
 
+## Demo or your own data
+
+Set just one line in `.env`, then stop and restart Finance:
+
+```dotenv
+APP_MODE=demo
+```
+
+Demo uses built-in fictional accounts, transactions, budgets and investments. No Plaid keys are needed. Bank access and startup maintenance are disabled, even if live credentials or old live-enable flags remain in your environment. Demo data, settings, PIN and backups are stored separately under `data/demo/`; your real data is neither copied nor shown. Demo edits persist between launches.
+
+To return to your saved accounts:
+
+```dotenv
+APP_MODE=production
+```
+
+Production uses your existing data and PIN. Existing connected accounts and Plaid setup remain intact. `APP_STARTUP_ENABLED=false` remains an optional way to skip production startup maintenance. No account reconnect is needed to switch modes.
+
+`APP_MODE` takes precedence over the older `APP_ENV` and `PLAID_LIVE_ENABLED` switches. Existing installations without `APP_MODE` keep their previous behavior. Environment variables set in the terminal take precedence over `.env`.
+
 ## Optional app PIN
 
 Choose **Set up PIN** near the theme switch to enable a 6–12 digit PIN. Finance then opens locked whenever its server starts. **Lock app** immediately hides the screen and revokes unlocked sessions; open tabs in the same browser hide together. Use **PIN settings** beside the lock button to change or remove the PIN, using your current PIN. There is no inactivity auto-lock. Startup backups and bank sync can continue while locked.
@@ -51,7 +71,7 @@ If you forget the PIN, stop Finance and run `.venv\Scripts\python.exe -m finance
 
 ## Optional bank connections
 
-Set your own `PLAID_CLIENT_ID` and `PLAID_PRODUCTION_SECRET` in `.env`, enable `PLAID_LIVE_ENABLED=true` when ready, and complete setup under **Bank sync**. Production connections require the appropriate Plaid access; supported accounts and data vary by institution.
+Set your own `PLAID_CLIENT_ID` and `PLAID_PRODUCTION_SECRET` in `.env`, use `APP_MODE=production`, and complete setup under **Bank sync**. Production connections require the appropriate Plaid access; supported accounts and data vary by institution.
 
 **Refresh all** updates the applicable transactions, balances, holdings, and investment activity for existing connections. Provider data may be delayed or cached; account timestamps show when it was last retrieved. Manual entries and debt details remain under your control.
 
@@ -86,7 +106,7 @@ The same commands work in reverse using the appropriate Python executable. Impor
 
 ## Development
 
-Set `APP_ENV=development` to expose separate Manual, Sandbox preview, and Live workspaces. Sandbox credentials in `.env.example` are for testing; changing the app mode does not enable real-bank connections automatically.
+For advanced developer Sandbox testing, remove `APP_MODE` and set `APP_ENV=development` to expose separate Manual, Sandbox preview, and Live workspaces. Sandbox credentials in `.env.example` are for testing; changing the app mode does not enable real-bank connections automatically.
 
 Rebuild the frontend after source changes:
 
