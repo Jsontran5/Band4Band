@@ -17,6 +17,7 @@ import { TransferReview } from './TransferReview'
 import { SyncFreshness } from './SyncFreshness'
 import { BackupRestore } from './BackupRestore'
 import { DeleteTransaction } from './DeleteTransaction'
+import {AppGate,type LockControls} from './AppGate'
 import { Investments } from './Investments'
 import { DebtDetails } from './DebtDetails'
 import { Connections } from './Connections'
@@ -91,6 +92,7 @@ async function apiRequest<T>(path: string, method = 'GET', body?: object, signal
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const data = await response.json()
+  if(response.status===401&&data.code==='app_locked')window.dispatchEvent(new Event('finance-app-locked'))
   if (!response.ok) {
     throw new Error(typeof data.detail === 'string' ? data.detail : 'Check the form values and try again.')
   }
@@ -265,7 +267,7 @@ function BalanceHistory({ account, sandbox = false, request }: { account: Accoun
 }
 
 
-function App() {
+function App({appLock}:{appLock:LockControls}) {
   const [mode, setMode] = useState<Mode | null>(null)
   const [unified, setUnified] = useState(false)
   const [startupRunning, setStartupRunning] = useState(false)
@@ -319,7 +321,7 @@ function App() {
   const [formError, setFormError] = useState('')
   const [revision, setRevision] = useState(0)
   const periodKey=JSON.stringify([mode,scenario,month,reportFilters.period,reportFilters.start,reportFilters.end,revision])
-  const [theme, setTheme] = useState<Theme>('dark')
+  const [theme, setTheme] = useState<Theme>(()=>document.documentElement.dataset.theme==='light'?'light':'dark')
   const [themePending, setThemePending] = useState(true)
   const [themeError, setThemeError] = useState('')
   const [modePending, setModePending] = useState(false)
@@ -597,6 +599,7 @@ function App() {
       {mode === 'sandbox' && <label className="scenario-picker">Test scenario<select aria-label="Sandbox scenario" disabled={scenarioPending || modePending || busy || !!dialog} value={scenario} onChange={event => void changeScenario(event.target.value as Scenario)}><option value="banking">Banking</option><option value="investments">Investments</option><option value="combined">Combined</option></select></label>}
       <Navigation page={page} navigate={item => { setPage(item); setKindFilter('all'); setPostingFilter('all'); setSortOrder('newest'); setAllReviewDates(false); setReviewFilter('all'); setDrilldown(null); setCategoryFilter(0); setAccountFilter(0); setSearch('') }} />
       <div className="sidebar-footer">
+        <div className="app-lock-actions"><button className="app-lock-button" onClick={appLock.enabled?appLock.lock:appLock.settings} aria-label={appLock.enabled?'Lock app':'Set up app PIN'} title={appLock.enabled?'Lock app':'Set up app PIN'}><Icon name="lock"/><span>{appLock.enabled?'Lock app':'Set up PIN'}</span></button>{appLock.enabled&&<button className="app-lock-settings" aria-label="PIN settings" title="PIN settings" onClick={appLock.settings}>⋯</button>}</div>
         <Switch className="theme-toggle" aria-label="Dark mode" checked={theme === 'dark'} disabled={themePending}
           onCheckedChange={checked => void setDarkMode(checked)}
           onKeyDown={event => {
@@ -790,5 +793,5 @@ function App() {
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<AppGate>{controls=><App appLock={controls}/>}</AppGate>)
 

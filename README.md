@@ -15,6 +15,7 @@ A local-first personal finance app for tracking accounts, transactions, budgets,
 - **Debt:** manual loan and credit-card balances, interest rates, repayment details, and notes.
 - **History:** recorded balance snapshots and separately labeled banking estimates. New accounts join the graph without erasing earlier history.
 - **Local backups:** backup previews, restore tools, and optional startup backup/sync/snapshot maintenance.
+- **Optional app PIN:** startup lock and a manual Lock app button, with no inactivity timeout.
 - **Interface:** light and dark themes, responsive navigation, keyboard support, tooltips, and page help.
 
 ## Run locally
@@ -39,6 +40,14 @@ On macOS, the equivalent Python command is `.venv/bin/python -m finance`. To ski
 Run `& .\.venv\Scripts\python.exe -m finance.windows_protocol install` in PowerShell once, then create a Chrome bookmark with the URL `personalfinance://open`. Allow Chrome's external-app prompt when opening it. It starts the app in its own console or opens the existing instance; repeated clicks do not repeat startup sync. Keep the console open and use Ctrl+C to stop. Restart an app that was already running before installing this update once to enable instance detection.
 
 Registration applies only to your Windows user and this checkout. Reinstall it after moving the folder; uninstall first from the old location with `& .\.venv\Scripts\python.exe -m finance.windows_protocol uninstall`. The handler accepts only the open action, without URL parameters. Normal desktop/taskbar shortcuts still work. This registration is optional and is not installed by setup or Git pull.
+
+## Optional app PIN
+
+Choose **Set up PIN** near the theme switch to enable a 6–12 digit PIN. Finance then opens locked whenever its server starts. **Lock app** immediately hides the screen and revokes unlocked sessions; open tabs in the same browser hide together. Use **PIN settings** beside the lock button to change or remove the PIN, using your current PIN. There is no inactivity auto-lock. Startup backups and bank sync can continue while locked.
+
+This is a local privacy lock, not encryption for databases or backups. The PIN hash is stored separately under `data/`, and is not included in financial backups or migration exports. Set a PIN separately on each computer. Avoid saving your PIN in a browser password manager if others use that browser profile.
+
+If you forget the PIN, stop Finance and run `.venv\Scripts\python.exe -m finance.app_lock reset` in PowerShell, or `.venv/bin/python -m finance.app_lock reset` on macOS. Start Finance again and set a new PIN. Resetting the PIN leaves financial data unchanged; anyone who can access your local files can also reset this light privacy lock.
 
 ## Optional bank connections
 

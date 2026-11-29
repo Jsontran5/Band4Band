@@ -25,6 +25,7 @@ from .debt import manual_debt_router, ManualDebt, DebtSubtype
 from .multi_bank import combined_router
 from .live_setup import live_router
 from .app_config import application_config
+from .app_lock import AppLock, lock_router
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Notes = Annotated[str, StringConstraints(max_length=2000)]
@@ -171,6 +172,9 @@ def create_app(database: Path = DATABASE, static: Path = ROOT / "dist"):
             await asyncio.to_thread(maintenance.close)
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app_lock = AppLock(database)
+    app.state.app_lock = app_lock
+    app.include_router(lock_router(app_lock))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     app.include_router(sandbox_router(database))
     app.include_router(investment_sandbox_router(database))
@@ -210,7 +214,12 @@ def create_app(database: Path = DATABASE, static: Path = ROOT / "dist"):
                 valid_origin = False
             if not valid_origin or request.headers.get("x-finance-request") != "1":
                 return JSONResponse({"detail": "Use the local Finance app to make changes."}, status_code=403)
-        response = await call_next(request)
+        public_lock = request.url.path in {'/api/app-lock/status', '/api/app-lock/unlock', '/api/app-lock/lock'}
+        public_theme = request.method == 'GET' and request.url.path == '/api/appearance'
+        if request.url.path.startswith('/api/') and not public_lock and not public_theme and not app_lock.allowed(request):
+            response = JSONResponse({'detail': 'Unlock Finance to continue.', 'code': 'app_locked'}, status_code=401)
+        else:
+            response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = (

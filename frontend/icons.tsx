@@ -1,4 +1,5 @@
 const paths = {
+  lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   connection: 'M8 8H6a4 4 0 0 0 0 8h4m4-8h4a4 4 0 0 1 0 8h-2M8 12h8',
   logo: 'M3 16l5-5 4 4 8-8m-6 0h6v6',

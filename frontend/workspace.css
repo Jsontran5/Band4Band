@@ -670,3 +670,35 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
   .investment-cash-row .investment-row-value { padding-inline-start:0; text-align:left; }
 }
 .investment-cash-flow .analytics-note { font-weight:400; }
+
+/* Optional app access gate: no account data is mounted behind the lock screen. */
+.app-lock-screen { min-height:100dvh; display:grid; place-items:center; padding:32px 18px; background:var(--canvas); }
+.app-lock-card { width:min(100%,420px); padding:32px; border:1px solid var(--line); border-radius:20px; background:var(--surface); box-shadow:0 18px 60px #0001; }
+.app-lock-symbol { display:grid; place-items:center; width:56px; height:56px; border-radius:16px; background:var(--blue-tint); color:var(--blue); margin-bottom:24px; }
+.app-lock-symbol .glyph { width:28px; height:28px; }
+.app-lock-brand { color:var(--muted); font-size:.75rem; margin:0 0 8px; }
+.app-lock-card h1 { font-size:1.9rem; letter-spacing:-.035em; margin:0 0 14px; line-height:1.2; }
+.app-lock-card form { display:grid; gap:18px; margin-top:24px; }
+.app-lock-card label,.pin-settings label { display:grid; gap:8px; }
+.app-lock-card input { width:100%; font-size:1.15rem; letter-spacing:.2em; }
+.app-lock-card >small { display:block; font-size:.7rem; color:var(--muted); line-height:1.6; margin-top:24px; }
+.app-lock-card [role="alert"] { color:var(--negative); font-size:.82rem; line-height:1.5; }
+.pin-settings { width:min(94vw,510px); }
+.pin-settings fieldset { display:grid; gap:18px; min-width:0; }
+.pin-settings input { width:100%; }
+.pin-settings small { font-size:.72rem; line-height:1.6; color:var(--muted); }
+.pin-settings .form-actions { flex-wrap:wrap; }
+.app-lock-actions { display:flex; gap:4px; margin-bottom:8px; }
+.app-lock-button,.app-lock-settings { display:flex; align-items:center; justify-content:center; gap:10px; color:var(--rail-text); background:transparent; border:1px solid var(--rail-edge); border-radius:9px; min-height:38px; padding:8px 11px; font-size:.78rem; }
+.app-lock-button { flex:1; justify-content:start; }
+.app-lock-settings { min-width:38px; }
+.app-lock-notice { position:fixed; bottom:20px; right:24px; z-index:150; max-width:min(450px,calc(100vw - 32px)); padding:16px; border:1px solid var(--line); background:var(--surface); color:var(--text); box-shadow:0 8px 24px #0002; border-radius:12px; font-size:.8rem; display:flex; align-items:start; gap:16px; }
+.app-lock-notice button { padding:0 4px; border:0; background:none; color:var(--text); }
+@media(max-width:850px) {
+ .app-bar .sidebar-footer { display:flex; align-items:center; gap:6px; }
+ .app-lock-actions { margin:0; gap:3px; }
+ .app-lock-button,.app-lock-settings { padding:6px; min-width:32px; min-height:34px; }
+ .app-lock-button >span { display:none; }
+ .app-lock-notice { bottom:90px; right:16px; }
+}
+@media(max-width:380px) { .app-bar-content:has(.app-lock-actions) .brand strong { display:none; } .app-lock-card { padding:26px 22px; } }
