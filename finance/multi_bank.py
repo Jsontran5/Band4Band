@@ -12,6 +12,7 @@ from .db import connect, database_lock
 from .plaid_sandbox import SCHEMA, credentials, plaid_client, PlaidError, now, save_accounts, save_transactions, changes
 from .plaid_vault import protect
 from .sandbox_preview import initialize_preview, record_preview_snapshot, sandbox_preview_router
+from .investment_cash_flow import project_cash_flow
 from .investments import fetch_activity, history_start, save_holdings, save_activity, project_investments, project_activity
 from .debt import save_liabilities, project_liability
 from .scenarios import sandbox_path
@@ -572,6 +573,23 @@ def combined_router(database: Path, *, client_factory=plaid_client, production=F
     def owner_names(db):
         return {row['account_id']: row['name'] for row in db.execute('''SELECT m.account_id,COALESCE(c.name,'Manual') AS name
             FROM connection_accounts m LEFT JOIN multi_connections c ON c.id=m.connection_id''')}
+
+    @router.get('/investments/cash-flow')
+    def investment_cash_flow(account: str | None = None, start: date | None = None, end: date | None = None,
+                             search: str = Query('', max_length=120),
+                             category: Literal['deposit', 'withdrawal', 'dividend', 'interest', 'buy', 'sell', 'reinvestment', 'fee', 'transfer', 'other'] | None = None,
+                             currency: str | None = Query(None, min_length=3, max_length=3),
+                             page: int = Query(1, ge=1, le=100000)):
+        if start and end and start > end:
+            raise HTTPException(422, 'Start date must be before end date.')
+        initialize()
+        with connect(path) as db:
+            result = project_cash_flow(db, account, start.isoformat() if start else None,
+                                       end.isoformat() if end else None, search, category, currency, page)
+            names = owner_names(db)
+            for row in result['rows']:
+                row['account_name'] += ' · ' + names.get(row['account_id'], 'Manual')
+            return result
 
     @router.get('/investments/activity')
     def activity(account: str | None = None, start: date | None = None, end: date | None = None,

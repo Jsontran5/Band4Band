@@ -5,6 +5,7 @@ import json
 import logging
 import os
 from pathlib import Path
+from typing import Literal
 from time import sleep
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -16,6 +17,7 @@ from .db import connect
 from .plaid_vault import protect
 from .sandbox_preview import initialize_preview, record_preview_snapshot, sandbox_preview_router
 from .review import apply_rules
+from .investment_cash_flow import project_cash_flow
 from .investments import fetch_activity, history_start, save_holdings, save_activity, project_investments, project_activity
 from .scenarios import sandbox_path
 from .debt import save_liabilities, project_liability
@@ -399,6 +401,20 @@ def sandbox_router(database: Path, *, client_factory=plaid_client, scenario='ban
         initialize()
         with connect(path) as db:
             return project_investments(db)
+
+    @router.get('/investments/cash-flow')
+    def investment_cash_flow(account: str | None = None, start: date | None = None, end: date | None = None,
+                             search: str = Query('', max_length=120),
+                             category: Literal['deposit', 'withdrawal', 'dividend', 'interest', 'buy', 'sell', 'reinvestment', 'fee', 'transfer', 'other'] | None = None,
+                             currency: str | None = Query(None, min_length=3, max_length=3),
+                             page: int = Query(1, ge=1, le=100000)):
+        if start and end and start > end:
+            raise HTTPException(422, 'Start date must be before end date.')
+        initialize()
+        with connect(path) as db:
+            result = project_cash_flow(db, account, start.isoformat() if start else None,
+                                       end.isoformat() if end else None, search, category, currency, page)
+            return result
 
     @router.get('/investments/activity')
     def investment_activity(account: str | None = None, start: date | None = None, end: date | None = None,

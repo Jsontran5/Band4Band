@@ -4,6 +4,7 @@ import type {DateBounds} from './reportDates'
 import { recordedHistory } from './recordedHistory'
 import { SnapshotGuide } from './BankingHistory'
 import { ViewSelector } from './ViewSelector'
+import {InvestmentCashFlow} from './InvestmentCashFlow'
 import {HoldingHistory} from './HoldingHistory'
 import {readInvestmentOrder,orderInvestmentAccounts,moveInvestmentAccount} from './investmentAccountOrder'
 import {positionMetrics,positiveUsdHoldings,positiveUsdPosition} from './positionMetrics'
@@ -162,12 +163,12 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
       <section className="card investment-records" data-view={tab}>
         <div className="investment-toolbar">
         <div className="section-heading"><ViewSelector label="Investment view" value={tab} onChange={setTab}
-          options={[{ value: 'holdings', label: 'Holdings' }, { value: 'activity', label: 'Activity' }]} />
-          <small>{tab === 'holdings' ? `${holdings.length} ${holdings.length===1?'position':'positions'}` : `${activity?.total ?? '…'} records`}</small></div>
-        <div className="filters"><input type="search" aria-label="Search investments" placeholder="Find a security or activity" maxLength={120} value={search} onChange={event => setSearch(event.target.value)} />
+          options={[{ value: 'holdings', label: 'Holdings' }, { value: 'activity', label: 'Activity' }, {value:'cash-flow',label:'Cash flow'}]} />
+          {tab!=='cash-flow'&&<small>{tab === 'holdings' ? `${holdings.length} ${holdings.length===1?'position':'positions'}` : `${activity?.total ?? '…'} records`}</small>}</div>
+        {tab!=='cash-flow'&&<div className="filters"><input type="search" aria-label="Search investments" placeholder="Find a security or activity" maxLength={120} value={search} onChange={event => setSearch(event.target.value)} />
           {tab === 'activity' && <><select aria-label="Investment activity type" value={kind} onChange={event => setKind(event.target.value)}><option value="">All activity types</option>{['buy', 'sell', 'cash', 'fee', 'transfer', 'cancel'].map(value => <option key={value} value={value}>{nameOf(value)}</option>)}</select>
             {!periodBounds&&<><label>From<input type="date" aria-label="Investment activity from" value={start} onChange={event => setStart(event.target.value)} /></label><label>Through<input type="date" aria-label="Investment activity through" value={end} onChange={event => setEnd(event.target.value)} /></label></>}</>}
-        </div>
+        </div>}
           {tab==='holdings'&&<>
           <details className="investment-order"><summary>Arrange accounts</summary>
             <p className="analytics-note">Move accounts up or down. Saved in this browser for this workspace. Robinhood accounts appear first when no custom order is saved.</p>
@@ -176,7 +177,10 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
           </details>
           </>}
         </div>
-        {tab === 'holdings' ? <>
+        {tab==='cash-flow'?<>
+          {!periodBounds&&<div className="filters"><label>From<input type="date" value={start} onChange={event=>setStart(event.target.value)}/></label><label>Through<input type="date" value={end} onChange={event=>setEnd(event.target.value)}/></label></div>}
+          <InvestmentCashFlow path={path} account={account} start={activityStart} end={activityEnd} revision={revision} request={request} money={money} openBank={openBank}/>
+        </>:tab === 'holdings' ? <>
           <p className="analytics-note investment-position-scope">Scope: {weightScope}. Weights include positive USD holdings and cash.</p>
           <div className="investment-account-groups">{accounts.map(owner=>{
             const rows=holdings.filter(item=>item.account_id===owner.id)

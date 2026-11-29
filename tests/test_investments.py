@@ -231,3 +231,17 @@ class InvestmentTests(TestCase):
         self.assertEqual(self.client.get('/api/plaid/sandbox/investments/activity?page=0').status_code, 422)
         with TestClient(create_app(self.database), base_url='http://127.0.0.1') as untrusted:
             self.assertEqual(untrusted.post('/api/plaid/sandbox/investments/sync').status_code, 403)
+
+    def test_cash_flow_endpoint_filters_validation_and_no_provider_calls(self):
+        self.sync()
+        self.sync(True)
+        before = len(self.calls)
+        base = '/api/plaid/sandbox/investments/cash-flow'
+        result = self.client.get(base, params={'account': 'broker', 'category': 'buy'}).json()
+        self.assertEqual(result['total'], 1)
+        self.assertEqual(result['totals']['USD']['buy']['amount_minor'], -60000)
+        self.assertEqual(result['totals']['USD']['deposit']['amount_minor'], 0)
+        self.assertEqual(self.client.get(base, params={'category': 'deposit'}).json()['total'], 0)
+        for query in ['page=0', 'category=payroll', 'currency=TOOLONG', 'start=2026-11-30&end=2026-11-01']:
+            self.assertEqual(self.client.get(base+'?'+query).status_code, 422)
+        self.assertEqual(len(self.calls), before)

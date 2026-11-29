@@ -640,3 +640,33 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 @media(max-width:380px) {
   .investment-account-positions .investment-expanded > .investment-facts { grid-template-columns: minmax(0,1fr); }
 }
+
+/* Investment cash activity stays separate from balance and return metrics. */
+.investment-cash-flow { padding-top: 20px; }
+.investment-cash-heading { display:flex; align-items:start; justify-content:space-between; gap:20px; }
+.investment-cash-heading h2 { margin:0 0 6px; }
+.investment-cash-heading label { display:grid; gap:5px; font-size:.72rem; min-width:160px; }
+.investment-cash-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:18px 0; }
+.investment-cash-kpi { display:flex; flex-direction:column; align-items:start; text-align:left; gap:12px; padding:20px; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:12px; min-width:0; }
+.investment-cash-kpi >span { font-size:.78rem; min-height:2.5em; }
+.investment-cash-kpi >strong { font-size:1.6rem; overflow-wrap:anywhere; }
+.investment-cash-kpi >small { color:var(--muted); font-size:.67rem; }
+.investment-cash-kpi.selected { border-color:var(--accent); background:var(--blue-tint); }
+.investment-cash-guide { padding:12px 0; border-bottom:1px solid var(--line); font-size:.76rem; }
+.investment-cash-guide p { line-height:1.6; max-width:85ch; }
+.investment-cash-filters { display:flex; flex-wrap:wrap; gap:12px; margin:20px 0 12px; }
+.investment-cash-filters input { flex:1; min-width:180px; }
+.investment-cash-filters select { flex:1; min-width:180px; }
+.investment-cash-row >summary { gap:18px; }
+.investment-cash-row .chip { margin-top:8px; font-size:.62rem; }
+.investment-cash-row .investment-row-value { flex-shrink:0; }
+@media(max-width:1000px) { .investment-cash-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:640px) {
+  .investment-cash-heading { flex-direction:column; }
+  .investment-cash-heading label { width:100%; }
+  .investment-cash-kpi { padding:14px; gap:8px; }
+  .investment-cash-kpi >strong { font-size:1.25rem; }
+  .investment-cash-row >summary { flex-wrap:wrap; }
+  .investment-cash-row .investment-row-value { padding-inline-start:0; text-align:left; }
+}
+.investment-cash-flow .analytics-note { font-weight:400; }

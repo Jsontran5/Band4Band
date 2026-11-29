@@ -37,7 +37,16 @@ def seed(database):
             activity.append((row,{'security_id':'qa-bitcoin','name':'Bitcoin','ticker_symbol':'QA-BITCOIN','type':'cryptocurrency'}))
         old={**activity[0][0],'investment_transaction_id':'holding-history-old','date':today.replace(year=today.year-1,month=1,day=15).isoformat()}
         activity.append((old,activity[0][1]))
-        save_activity(db,activity,old['date'],today.isoformat(),datetime.now(timezone.utc).isoformat(),scope=['qa-crypto'])
+        for index,(kind,subtype,amount,currency) in enumerate([
+            ('cash','deposit',-1500,'USD'),('cash','withdrawal',200,'USD'),
+            ('cash','dividend',-25,'USD'),('cash','qualified dividend',2,'USD'),
+            ('cash','interest',-6.5,'USD'),('buy','dividend reinvestment',25,'USD'),
+            ('transfer','transfer',-700,'USD'),('cash','management fee',3,'USD'),
+            ('cash','deposit',-100,'EUR'),('cash','interest',None,'EUR')]):
+            activity.append(({'investment_transaction_id':'cash-flow-'+str(index),'account_id':'qa-roth',
+                'date':today.isoformat(),'type':kind,'subtype':subtype,'name':'Synthetic '+subtype,
+                'amount':amount,'iso_currency_code':currency,'quantity':0,'fees':0},{}))
+        save_activity(db,activity,old['date'],today.isoformat(),datetime.now(timezone.utc).isoformat(),scope=['qa-crypto','qa-roth'])
 
 
 if __name__=='__main__':

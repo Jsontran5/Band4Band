@@ -245,6 +245,10 @@ class MultiBankTests(TestCase):
                 self.assertEqual(result.status_code, 200, result.text)
         self.assertEqual(len(self.client.get(self.base + '/investments').json()['holdings']), 2)
         self.assertEqual(self.client.get(self.base + '/investments/activity').json()['total'], 2)
+        cash = self.client.get(self.base + '/investments/cash-flow')
+        self.assertEqual(cash.status_code, 200, cash.text)
+        self.assertIn('totals', cash.json())
+        self.assertEqual(self.client.get(self.base + '/investments/cash-flow?category=invalid').status_code, 422)
         with connect(self.path, write=True) as db:
             db.execute('UPDATE multi_connections SET holdings_at=NULL,activity_at=NULL WHERE id=1')
         for product in ['holdings', 'activity']:
