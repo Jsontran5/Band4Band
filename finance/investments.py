@@ -144,12 +144,15 @@ def project_investments(db):
     return {'state': dict(state) if state else None, 'accounts': accounts, 'holdings': holdings, 'history': history}
 
 
-def project_activity(db, account, start, end, search, kind, page):
+def project_activity(db, account, start, end, search, kind, page, security=None):
     where = ["t.removed=0", "a.active=1"]
     args = []
     for clause, value in [('t.account_id=?', account), ('t.date>=?', start), ('t.date<=?', end)]:
         if value:
             where.append(clause); args.append(value)
+    if security:
+        where.append("json_extract(t.payload,'$.security_id')=?")
+        args.append(security)
     if search:
         where.append("(instr(lower(json_extract(t.payload,'$.name')),lower(?))>0 OR instr(lower(json_extract(t.security,'$.name')),lower(?))>0 OR instr(lower(json_extract(t.security,'$.ticker_symbol')),lower(?))>0)")
         args.extend([search] * 3)

@@ -559,3 +559,18 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 @media(max-width:380px) {
   .investment-account-positions .investment-facts { grid-template-columns: minmax(0,1fr); gap: 12px; }
 }
+
+.holding-history { margin-block: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.holding-history > summary { font-weight: 700; cursor: pointer; }
+.holding-history-body { margin-top: 12px; }
+.holding-history-row { border-top: 1px solid var(--line); margin-top: 10px; }
+.holding-history-row > summary { display: flex; justify-content: space-between; gap: 12px; cursor: pointer; padding-block: 12px; }
+.holding-history-row > summary time,.holding-history-row > summary small { display: block; margin-top: 4px; color: var(--muted); font-size: .75rem; }
+.holding-history-amount { text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.holding-history-empty { font-size: .8rem; }
+.holding-history-empty button { margin: 4px 8px 4px 0; }
+.holding-history-row .investment-facts { margin-top: 12px; }
+@media(max-width:380px) { .holding-history-row > summary { flex-wrap: wrap; } .holding-history-amount { text-align: left; } }
+
+.holding-history-row > summary > span:first-child > strong::before { content: '›'; display: inline-block; width: 14px; color: var(--muted); }
+.holding-history-row[open] > summary > span:first-child > strong::before { content: '⌄'; }

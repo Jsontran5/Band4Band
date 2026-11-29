@@ -112,6 +112,32 @@ class InvestmentTests(TestCase):
         self.assertTrue(cash['cash_equivalent'])
         self.assertIsNone(cash['gain_minor'])
 
+    def test_holding_history_filters_exact_security_account_dates_and_removed_rows(self):
+        self.holdings['accounts'].append({**self.holdings['accounts'][0], 'account_id': 'other-broker', 'name': 'Other brokerage'})
+        today=date.today().isoformat()
+        self.transactions=[{**self.transactions[0], 'investment_transaction_id': 'holding-'+str(index)} for index in range(30)]
+        self.transactions += [
+            {**self.transactions[0], 'investment_transaction_id': 'other-account', 'account_id': 'other-broker'},
+            {**self.transactions[0], 'investment_transaction_id': 'other-security', 'security_id': 'cash', 'name': 'TEST lookalike'},
+            {**self.transactions[0], 'investment_transaction_id': 'old-holding', 'date': date.today().replace(year=date.today().year-1,month=1,day=15).isoformat()},
+        ]
+        self.assertEqual(self.sync().status_code,200)
+        self.assertEqual(self.sync(True).status_code,200)
+        with connect(self.path,write=True) as db:
+            db.execute("UPDATE investment_activity SET removed=1 WHERE id='holding-0'")
+        params={'account':'broker','security':'fund','start':today,'end':today}
+        result=self.client.get('/api/plaid/sandbox/investments/activity',params=params)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(result.json()['total'],29)
+        self.assertEqual(len(result.json()['rows']),25)
+        self.assertTrue(all(row['account_id']=='broker' and row['provider']['security_id']=='fund' for row in result.json()['rows']))
+        page=self.client.get('/api/plaid/sandbox/investments/activity',params={**params,'page':2}).json()
+        self.assertEqual(len(page['rows']),4)
+        saved=self.client.get('/api/plaid/sandbox/investments/activity',params={'account':'broker','security':'fund'}).json()
+        self.assertEqual(saved['total'],30)
+        self.assertEqual(self.client.get('/api/plaid/sandbox/investments/activity',params={'account':'broker','security':"fund' OR 1=1 --"}).json()['total'],0)
+        self.assertEqual(self.client.get('/api/plaid/sandbox/investments/activity',params={'security':''}).status_code,422)
+
     def test_null_unknown_currency_and_sold_positions(self):
         self.holdings['holdings'][0].update(iso_currency_code=None, unofficial_currency_code='TESTCOIN', cost_basis=None)
         self.assertEqual(self.sync().status_code, 200)

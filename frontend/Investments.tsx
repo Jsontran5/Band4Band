@@ -4,6 +4,7 @@ import type {DateBounds} from './reportDates'
 import { recordedHistory } from './recordedHistory'
 import { SnapshotGuide } from './BankingHistory'
 import { ViewSelector } from './ViewSelector'
+import {HoldingHistory} from './HoldingHistory'
 import {readInvestmentOrder,orderInvestmentAccounts,moveInvestmentAccount} from './investmentAccountOrder'
 import {positionMetrics,positiveUsdHoldings,positiveUsdPosition} from './positionMetrics'
 
@@ -137,7 +138,7 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
             </dl>
               <details className="position-metric-help"><summary>How these numbers work</summary><p className="analytics-note">Average cost is reported total cost basis divided by {unitLabel.toLowerCase()}; it may differ from your original purchase price. Unrealized gain/loss compares this position’s value with its basis, excluding sold positions, separate dividends and fees. It is not lifetime total return. Derived cost and return metrics require a positive position quantity; return percentages require positive basis. Weights use the selected accounts before search and pagination, excluding other currencies, missing values and short positions. Current positions are independent of the reporting period.</p></details>
               {!item.cash_equivalent&&metrics.gain===null&&<p className="analytics-note position-missing-basis">{item.cost_basis_minor===null?'Your broker has not supplied cost basis for this position, so average cost and unrealized return cannot be calculated. This applies to crypto and stocks alike.':'Unrealized return is unavailable for this position’s quantity or reported values.'}</p>}
-              <small>Retrieved {stamp(item.retrieved_at)} · {item.currency ?? 'Currency not supplied'}. Missing fields are unavailable, not zero.</small><ProviderDetails provider={item.provider} security={item.security} /></div>
+              <small>Retrieved {stamp(item.retrieved_at)} · {item.currency ?? 'Currency not supplied'}. Missing fields are unavailable, not zero.</small><HoldingHistory path={path} account={item.account_id} security={item.security_id} name={item.name} request={request} money={money} bounds={periodBounds} revision={revision} openBank={openBank}/><ProviderDetails provider={item.provider} security={item.security} /></div>
           </details>
   }
 

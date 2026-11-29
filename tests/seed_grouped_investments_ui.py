@@ -8,6 +8,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from tests import check_frontend_refresh_ui as preview
 from finance.db import connect
+from finance.investments import save_activity
+from datetime import date,datetime,timedelta,timezone
 
 base_seed=preview.seed
 
@@ -27,6 +29,16 @@ def seed(database):
             payload={**json.loads(template['payload']),'account_id':identifier,'security_id':security_id,'institution_value':value,'cost_basis':basis,'quantity':units,'institution_price':value/float(units)}
             security={'security_id':security_id,'name':name,'ticker_symbol':security_id.upper(),'type':kind,'is_cash_equivalent':kind=='cryptocurrency'}
             db.execute('INSERT INTO investment_holdings(account_id,security_id,payload,security,retrieved_at) VALUES (?,?,?,?,?)',(identifier,security_id,json.dumps(payload),json.dumps(security),template['retrieved_at']))
+        today=date.today()
+        activity=[]
+        for index in range(29):
+            kind='buy' if index%2==0 else 'sell'
+            row={'investment_transaction_id':'holding-history-'+str(index),'account_id':'qa-crypto','security_id':'qa-bitcoin','date':(today-timedelta(days=index)).isoformat(),'name':'Synthetic Bitcoin '+kind,'type':kind,'subtype':kind,'amount':100 if kind=='buy' else -120,'quantity':'0.0025','price':40000 if kind=='buy' else 48000,'fees':0,'iso_currency_code':'USD'}
+            activity.append((row,{'security_id':'qa-bitcoin','name':'Bitcoin','ticker_symbol':'QA-BITCOIN','type':'cryptocurrency'}))
+        old={**activity[0][0],'investment_transaction_id':'holding-history-old','date':today.replace(year=today.year-1,month=1,day=15).isoformat()}
+        activity.append((old,activity[0][1]))
+        save_activity(db,activity,old['date'],today.isoformat(),datetime.now(timezone.utc).isoformat(),scope=['qa-crypto'])
+
 
 if __name__=='__main__':
     preview.seed=seed

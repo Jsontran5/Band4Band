@@ -575,12 +575,13 @@ def combined_router(database: Path, *, client_factory=plaid_client, production=F
 
     @router.get('/investments/activity')
     def activity(account: str | None = None, start: date | None = None, end: date | None = None,
-                 search: str = Query('', max_length=120), kind: str | None = None, page: int = Query(1, ge=1, le=100000)):
+                 search: str = Query('', max_length=120), kind: str | None = None, page: int = Query(1, ge=1, le=100000),
+                 security: str | None = Query(None, min_length=1, max_length=500)):
         if start and end and start > end:
             raise HTTPException(422, 'Start date must be before end date.')
         initialize()
         with connect(path) as db:
-            result = project_activity(db, account, start.isoformat() if start else None, end.isoformat() if end else None, search, kind, page)
+            result = project_activity(db, account, start.isoformat() if start else None, end.isoformat() if end else None, search, kind, page, security)
             names = owner_names(db)
             for row in result['rows']:
                 row['account_name'] += ' · ' + names.get(row['account_id'], 'Manual')
