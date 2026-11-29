@@ -11,7 +11,7 @@ A local-first personal finance app for tracking accounts, transactions, budgets,
 - **Pending activity:** posted + pending totals, posted-only/pending-only filters, and distinct status badges. Pending income stays separate from assignable budget funds.
 - **Budgeting:** a monthly percentage guide, custom percentages, category limits, and optional zero-based planning with assignments, rollover, savings goals, and card-payment reserves.
 - **Category management:** create, edit, group, archive, restore, merge, or delete unused categories in one hub.
-- **Investments:** holdings grouped by account, shares/units, allocation, broker-reported values, basis-derived average cost, unrealized gains/losses, position weights, per-holding transaction history, and a currency-separated cash flow view for deposits, withdrawals, dividends and interest.
+- **Investments:** holdings grouped by account, shares/units, allocation, broker-reported values, basis-derived average cost, unrealized gains/losses, position weights, per-holding transaction history, and a currency-separated cash flow view for money added/withdrawn, dividends and interest. Investment history defaults to all saved dates with its own period control.
 - **Debt:** manual loan and credit-card balances, interest rates, repayment details, and notes.
 - **History:** recorded balance snapshots and separately labeled banking estimates. New accounts join the graph without erasing earlier history.
 - **Local backups:** backup previews, restore tools, and optional startup backup/sync/snapshot maintenance.

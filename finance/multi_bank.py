@@ -577,7 +577,7 @@ def combined_router(database: Path, *, client_factory=plaid_client, production=F
     @router.get('/investments/cash-flow')
     def investment_cash_flow(account: str | None = None, start: date | None = None, end: date | None = None,
                              search: str = Query('', max_length=120),
-                             category: Literal['deposit', 'withdrawal', 'dividend', 'interest', 'buy', 'sell', 'reinvestment', 'fee', 'transfer', 'other'] | None = None,
+                             category: Literal['deposit', 'withdrawal', 'dividend', 'interest', 'buy', 'sell', 'reinvestment', 'fee', 'transfer', 'internal', 'other'] | None = None,
                              currency: str | None = Query(None, min_length=3, max_length=3),
                              page: int = Query(1, ge=1, le=100000)):
         if start and end and start > end:

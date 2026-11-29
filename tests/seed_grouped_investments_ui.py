@@ -46,6 +46,17 @@ def seed(database):
             activity.append(({'investment_transaction_id':'cash-flow-'+str(index),'account_id':'qa-roth',
                 'date':today.isoformat(),'type':kind,'subtype':subtype,'name':'Synthetic '+subtype,
                 'amount':amount,'iso_currency_code':currency,'quantity':0,'fees':0},{}))
+        activity.extend([
+            ({'investment_transaction_id':'cash-funding','account_id':'qa-roth','date':today.isoformat(),
+              'type':'transfer','subtype':'transfer','name':'Debit card funding of 10.44 into Synthetic Brokerage account - TRANSFER',
+              'amount':-10.44,'iso_currency_code':'USD'},{}),
+            ({'investment_transaction_id':'internal-out','account_id':'qa-roth','date':today.isoformat(),
+              'type':'transfer','subtype':'transfer','name':'Cash transfer to Robinhood Crypto',
+              'quantity':0,'amount':500,'iso_currency_code':'USD'},{}),
+            ({'investment_transaction_id':'internal-in','account_id':'qa-crypto','date':today.isoformat(),
+              'type':'cash','subtype':'deposit','name':'Cash deposit from retirement account',
+              'amount':-500,'iso_currency_code':'USD'},{}),
+        ])
         save_activity(db,activity,old['date'],today.isoformat(),datetime.now(timezone.utc).isoformat(),scope=['qa-crypto','qa-roth'])
 
 

@@ -49,7 +49,7 @@ class InvestmentCashFlowTests(TestCase):
         self.seed('interest', subtype='interest', amount=-3)
         self.seed('eur', amount=-200, currency='EUR')
         self.seed('jpy', amount=-1000, currency='JPY')
-        self.seed('transfer', kind='transfer', amount=-5000)
+        self.seed('transfer', kind='transfer', subtype='transfer', amount=-5000)
         self.seed('buy', kind='buy', subtype='contribution', amount=80, fees=2)
         result = project_cash_flow(self.db)
         self.assertEqual(len(result['rows']), 25)
@@ -92,3 +92,44 @@ class InvestmentCashFlowTests(TestCase):
         self.assertEqual(project_cash_flow(self.db, account="broker' OR 1=1--")['total'], 0)
         self.assertEqual(project_cash_flow(self.db, account='second')['total'], 1)
         self.assertEqual(project_cash_flow(self.db, end='2025-12-31')['total'], 1)
+
+    def test_cash_funding_descriptors_do_not_reclassify_securities(self):
+        self.seed('debit', kind='transfer', subtype='transfer', amount=-10.44,
+                  name='Debit card funding of 10.44 into Robinhood Brokerage account ending in 0000 - TRANSFER')
+        self.seed('out', kind='transfer', subtype='transfer', amount=2,
+                  name='Transfer of $2.00 from Robinhood Brokerage account. - TRANSFER')
+        self.seed('known-cash', kind='transfer', subtype='transfer', amount=-20, security_id='usd')
+        self.db.execute("UPDATE investment_activity SET security=? WHERE id='known-cash'", (json.dumps({'type':'cash'}),))
+        self.seed('securities', kind='transfer', subtype='transfer', amount=-100, quantity=2, security_id='stock', name='Debit card funding')
+        self.db.execute("UPDATE investment_activity SET security=? WHERE id='securities'", (json.dumps({'type':'equity'}),))
+        self.seed('split', kind='transfer', subtype='split', amount=-100, quantity=0)
+        self.seed('unknown', kind='transfer', subtype='transfer', amount=-100)
+        self.seed('missing-security-metadata', kind='transfer', subtype='transfer', amount=-5,
+                  security_id='usd', name='Debit card funding of 5.00')
+        result=project_cash_flow(self.db)
+        self.assertEqual(result['totals']['USD']['deposit']['amount_minor'],3544)
+        self.assertEqual(result['totals']['USD']['withdrawal']['amount_minor'],-200)
+        self.assertEqual(result['totals']['USD']['transfer']['count'],3)
+
+    def test_explicit_unique_internal_pairs_and_period_edges(self):
+        self.seed('from',kind='transfer',subtype='transfer',amount=100,quantity=0,
+                  name='Cash transfer to Second account',date='2026-10-31')
+        self.seed('to',kind='cash',subtype='deposit',amount=-100,account='second',date='2026-11-01')
+        result=project_cash_flow(self.db,start='2026-11-01')
+        self.assertEqual(result['totals']['USD']['deposit']['count'],0)
+        self.assertEqual(result['totals']['USD']['internal']['count'],1)
+        self.assertEqual(result['rows'][0]['paired_activity_id'],'from')
+        scoped=project_cash_flow(self.db,account='second')
+        self.assertEqual(scoped['totals']['USD']['deposit']['amount_minor'],10000)
+        self.assertEqual(scoped['totals']['USD']['internal']['count'],0)
+        # A matching amount/date without an explicit peer reference is insufficient.
+        self.seed('external-out',kind='transfer',subtype='transfer',amount=200,quantity=0)
+        self.seed('external-in',amount=-200,account='second')
+        # Multiple candidate receipts are ambiguous even with an explicit reference.
+        self.seed('ambiguous-out',amount=300,subtype='withdrawal',name='Cash transfer to Second account')
+        self.seed('ambiguous-a',amount=-300,account='second')
+        self.seed('ambiguous-b',amount=-300,account='second')
+        result=project_cash_flow(self.db)
+        self.assertEqual(result['totals']['USD']['internal']['count'],2)
+        self.assertEqual(result['totals']['USD']['deposit']['amount_minor'],80000)
+        self.assertEqual(result['totals']['USD']['withdrawal']['amount_minor'],-50000)

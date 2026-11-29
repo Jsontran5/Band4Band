@@ -30,7 +30,7 @@ import { TransactionFlow, type Flow } from './TransactionFlow'
 import { FinanceMeter } from './FinanceMeter'
 import { MonthPicker } from './MonthPicker'
 import {ReportingPeriod} from './ReportingPeriod'
-import {reportDates,reportingBounds,reportingCaption,dateInPeriod} from './reportDates'
+import {reportDates,reportingBounds,reportingCaption,dateInPeriod,type ReportingSelection} from './reportDates'
 import './styles.css'
 import './interface.css'
 import './workspace.css'
@@ -291,6 +291,9 @@ function App() {
   const [postingFilter, setPostingFilter] = useState('all')
   const [sortOrder, setSortOrder] = useState('newest')
   const [reportFilters, setReportFilters] = useState<ReportFilters>(defaultReportFilters)
+  const [investmentPeriod,setInvestmentPeriod]=useState<ReportingSelection>({period:'all',start:'',end:''})
+  const [investmentMonth,setInvestmentMonth]=useState(month)
+  const investmentBounds=reportingBounds(investmentPeriod,investmentMonth,today())
   const sharedBounds=reportingBounds(reportFilters,month,today())
   const sharedCaption=reportingCaption(reportFilters,month,today())
   const rangeActive=reportFilters.period!=='month'
@@ -616,7 +619,7 @@ function App() {
         </div>
         <div className="toolbar">
           <PageHelp page={page} />
-          {page==='Budgets'?<MonthPicker label="Budget month" value={month} onChange={setMonth}/>:['Overview','Spending','Transactions','Investments'].includes(page)&&<ReportingPeriod value={reportFilters} month={month} today={today()} onChange={(selection,nextMonth)=>{setReportFilters(previous=>({...previous,...selection}));if(selection.period==='month')setMonth(nextMonth);setDrilldown(null);setAllReviewDates(false);setSelectedTransactions([]);setTransactionPage(0)}}/>}
+          {page==='Budgets'?<MonthPicker label="Budget month" value={month} onChange={setMonth}/>:['Overview','Spending','Transactions','Investments'].includes(page)&&<ReportingPeriod scope={page==='Investments'?'investments':'shared'} value={page==='Investments'?investmentPeriod:reportFilters} month={page==='Investments'?investmentMonth:month} today={today()} onChange={(selection,nextMonth)=>{if(page==='Investments'){setInvestmentPeriod(selection);setInvestmentMonth(nextMonth);return}setReportFilters(previous=>({...previous,...selection}));if(selection.period==='month')setMonth(nextMonth);setDrilldown(null);setAllReviewDates(false);setSelectedTransactions([]);setTransactionPage(0)}}/>}
           {unified && page === 'Transactions' && <button className="primary with-icon" onClick={quickAdd}><Icon name="plus" />Add manual transaction</button>}
           {page === 'Backup & restore' || page === 'Investments' ? null : synced ? page !== 'Bank sync' && <button className="secondary with-icon" onClick={() => setPage('Bank sync')}><Icon name="connection" />Bank sync</button>
             : <button className="primary with-icon" disabled={!data} onClick={quickAdd}><Icon name="plus" />Add transaction</button>}
@@ -724,7 +727,7 @@ function App() {
           <BalanceHistory key={revision} account={unified && account.manual_id ? { ...account, id: account.manual_id } : account} sandbox={synced && !(unified && account.manual_id)} request={request} />
         </>} />}
       {page === 'Bank sync' && (mode === 'live' || scenario === 'combined' ? <Connections unified={unified} key={mode + scenario} revision={revision} live={mode === 'live'} request={request} onChanged={() => setRevision(value => value + 1)} /> : <BankSync key={scenario} investmentScenario={scenario === 'investments'} openInvestments={() => setPage('Investments')} request={request} money={money} onChanged={() => setRevision(value => value + 1)} />)}
-      {page === 'Investments' && <Investments preferenceKey={mode+':'+scenario} periodBounds={sharedBounds} live={mode === 'live'} key={mode + scenario} sandbox={synced} managed={mode === 'live' || scenario === 'combined'} request={request} money={money} openBank={() => setPage('Bank sync')} openTestScenario={mode === 'sandbox' && scenario === 'banking' ? () => void changeScenario('investments') : undefined} onChanged={() => setRevision(value => value + 1)} />}
+      {page === 'Investments' && <Investments preferenceKey={mode+':'+scenario} periodBounds={investmentBounds} live={mode === 'live'} key={mode + scenario} sandbox={synced} managed={mode === 'live' || scenario === 'combined'} request={request} money={money} openBank={() => setPage('Bank sync')} openTestScenario={mode === 'sandbox' && scenario === 'banking' ? () => void changeScenario('investments') : undefined} onChanged={() => setRevision(value => value + 1)} />}
       {page === 'Backup & restore' && <BackupRestore unified={unified} key={mode + scenario} request={request} initialWorkspace={mode === 'live' ? 'live' : synced && scenario === 'combined' ? 'sandbox_combined' : synced && scenario === 'investments' ? 'sandbox_investments' : mode ?? 'personal'} onRestored={() => {
         setData(undefined); setDialog(null); setSelectedTransactions([]); setReviewHistory([]); setReviewHistoryLoaded(false); setReviewStatuses({}); setChartAccountIds(null)
         setAllReviewDates(false); setDrilldown(null); setAccountFilter(0); setCategoryFilter(0); setSearch(''); setTransferFocus(null); setReviewMessage(''); setRevision(value => value + 1)

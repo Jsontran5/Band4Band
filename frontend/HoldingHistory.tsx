@@ -10,13 +10,12 @@ const units=(value:number|string|null)=>value===null||!String(value).trim()||!Nu
 
 export function HoldingHistory({path,account,security,name,request,money,bounds,revision,openBank}:{path:string;account:string;security:string;name:string;request:Request;money:Money;bounds?:DateBounds;revision:number;openBank:()=>void}) {
   const [open,setOpen]=useState(false)
-  const [allDates,setAllDates]=useState(false)
   const [page,setPage]=useState(1)
   const [attempt,setAttempt]=useState(0)
   const [result,setResult]=useState<{key:string;data:Result}>()
   const [error,setError]=useState('')
-  const start=allDates?'':bounds?.start??''
-  const end=allDates?'':bounds?.end??''
+  const start=bounds?.start??''
+  const end=bounds?.end??''
   const key=JSON.stringify([path,account,security,start,end,page,revision,attempt])
   useEffect(()=>{setPage(1)},[path,account,security,start,end])
   useEffect(()=>{
@@ -40,11 +39,10 @@ export function HoldingHistory({path,account,security,name,request,money,bounds,
   return <details className="holding-history" onToggle={event=>{if(event.target===event.currentTarget)setOpen(event.currentTarget.open)}}>
     <summary>Transaction history</summary>
     {open&&<div className="holding-history-body">
-      <label className="checkbox"><input type="checkbox" aria-label={'All saved history for '+name} checked={allDates} onChange={event=>{setAllDates(event.target.checked);setPage(1)}}/>All saved dates for this holding</label>
-      <p className="analytics-note">{allDates?'All saved dates':start||end?'Reporting period: '+(start||'earliest saved')+' through '+(end||'latest saved'):'All saved dates'} · This security in this account only. Saved broker activity may be incomplete; opening this history does not sync your bank.</p>
+      <p className="analytics-note">{start?'Investment period: '+start+' through '+(end||'latest saved'):'All saved history'+(end?' through '+end:'')} · This security in this account only. Saved broker activity may be incomplete; opening this history does not sync your bank.</p>
       {error?<p className="analytics-note" role="alert">Could not load this holding’s history. <button className="secondary small" onClick={()=>setAttempt(value=>value+1)}>Retry history</button></p>:!data?<p className="analytics-note" role="status">Loading transaction history…</p>:<>
         <small>{data.total} {data.total===1?'transaction':'transactions'} · Newest first</small>
-        {!data.rows.length&&<div className="holding-history-empty"><p>No saved activity matches these dates. This does not mean the holding has never been traded.</p>{!allDates&&<button className="secondary small" onClick={()=>{setAllDates(true);setPage(1)}}>Search all saved dates</button>}<button className="secondary small" onClick={openBank}>View activity sync status</button></div>}
+        {!data.rows.length&&<div className="holding-history-empty"><p>No saved activity matches these dates. This does not mean the holding has never been traded.</p>{start&&<p className="analytics-note">Choose All time in the Investment period control above to search all saved history.</p>}<button className="secondary small" onClick={openBank}>View activity sync status</button></div>}
         <div className="holding-history-rows">{data.rows.map(row=><details className="holding-history-row" key={row.id}>
           <summary><span><strong>{title(row.subtype??row.type)}</strong><time dateTime={row.date}>{row.date}</time></span><span className="holding-history-amount"><strong className="numeric">{format(row.amount_minor===null?null:Math.abs(row.amount_minor),row.currency)}</strong><small>{row.amount_minor===null?'Direction unavailable':row.amount_minor>0?'Cash out':row.amount_minor<0?'Cash in':'No cash movement'}</small></span></summary>
           <p className="analytics-note">{row.name}</p><dl className="investment-facts"><div><dt>Quantity</dt><dd className="numeric">{units(row.quantity)}</dd></div><div><dt>Execution price</dt><dd className="numeric">{price(row)}</dd></div><div><dt>Fees</dt><dd className="numeric">{format(row.fees_minor,row.currency)}</dd></div></dl>
