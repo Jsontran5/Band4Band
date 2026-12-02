@@ -193,6 +193,8 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 .month-picker-cell[aria-current]:hover { background: var(--accent-hover); }
 .net-worth-history { align-self: center; min-width: 0; padding: 16px 20px; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius); }
 .net-worth-history .history-switch { margin-top: 0; }
+.net-worth-period { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+.net-worth-period .reporting-period-trigger { max-width: 100%; }
 .net-worth-history .chart-grid { stroke: var(--line); }
 .net-worth-history .snapshot-guide { margin-top: 14px; }
 .overview-balances, .overview-activity, .overview-summary { display: grid; gap: var(--workspace-gap); align-items: start; min-width: 0; }

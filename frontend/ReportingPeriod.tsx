@@ -3,8 +3,8 @@ import {Popover,PopoverContent,PopoverTitle,PopoverTrigger,PopoverClose} from '@
 import {Icon} from './icons'
 import {reportPeriodOptions,reportingCaption,type ReportingSelection} from './reportDates'
 
-export function ReportingPeriod({value,month,today,onChange,scope='shared'}:{scope?:'shared'|'investments';value:ReportingSelection;month:string;today:string;onChange:(value:ReportingSelection,month:string)=>void}) {
-  const label=scope==='investments'?'Investment period':'Reporting period'
+export function ReportingPeriod({value,month,today,onChange,scope='shared'}:{scope?:'shared'|'investments'|'net-worth';value:ReportingSelection;month:string;today:string;onChange:(value:ReportingSelection,month:string)=>void}) {
+  const label=scope==='investments'?'Investment period':scope==='net-worth'?'Net worth period':'Reporting period'
   const [open,setOpen]=useState(false)
   const [draft,setDraft]=useState(value)
   const [draftMonth,setDraftMonth]=useState(month)
@@ -16,7 +16,7 @@ export function ReportingPeriod({value,month,today,onChange,scope='shared'}:{sco
         <label>Date range<select aria-label="Report date range" value={draft.period} onChange={event=>setDraft({...draft,period:event.target.value as ReportingSelection['period']})}>{reportPeriodOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         {draft.period==='month'&&<label>Month<input type="month" aria-label="Report month" min="0001-01" max="9999-12" required value={draftMonth} onChange={event=>setDraftMonth(event.target.value)}/></label>}
         {draft.period==='custom'&&<><label>From<input type="date" aria-label="Report start date" required max={draft.end||today} value={draft.start} onChange={event=>setDraft({...draft,start:event.target.value})}/></label><label>Through<input type="date" aria-label="Report end date" required min={draft.start} max={today} value={draft.end} onChange={event=>setDraft({...draft,end:event.target.value})}/></label></>}
-        <p className="analytics-note">{scope==='investments'?'Applies to investment charts, activity, cash flow and every holding’s history. Defaults to all saved history. Other reports keep their own dates; balances and holdings are current.':'Shared by reports, the ledger and history charts. Investments keep their own period; budgets use their own monthly plan.'}</p>
+        <p className="analytics-note">{scope==='investments'?'Applies to investment charts, activity, cash flow and every holding’s history. Defaults to all saved history. Other reports keep their own dates; balances and holdings are current.':scope==='net-worth'?'Applies only to net worth snapshots and banking estimates. Defaults to all saved history. Current balance totals and other reports keep their own dates.':'Shared by reports and the ledger. Net worth and investments keep their own periods; budgets use their own monthly plan.'}</p>
         {error&&<p role="alert">{error}</p>}<div className="inline-actions"><PopoverClose className="secondary" type="button">Cancel</PopoverClose><button className="primary" type="submit">Apply period</button></div>
       </form>
     </PopoverContent>

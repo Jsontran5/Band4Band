@@ -641,7 +641,7 @@ function App({appLock}:{appLock:LockControls}) {
       {ready && page === 'Overview' && <>
         <div className="overview-grid">
           <div className="overview-balances">
-            <NetWorth periodBounds={sharedBounds} unified={unified} workspaceLabel={mode === 'live' ? 'Live' : mode === 'sandbox' ? 'Sandbox' : 'Manual'} key={mode + scenario} accounts={ready.accounts} history={ready.history} mode={synced ? 'sandbox' : 'personal'}
+            <NetWorth unified={unified} workspaceLabel={mode === 'live' ? 'Live' : mode === 'sandbox' ? 'Sandbox' : 'Manual'} key={mode + scenario} accounts={ready.accounts} history={ready.history} mode={synced ? 'sandbox' : 'personal'}
               request={request} money={money} revision={revision} onUpdateSnapshots={() => setPage(synced ? 'Bank sync' : 'Accounts')} onSelectionChange={setChartAccountIds} onStart={() => unified ? void openManual('account') : synced ? setPage('Bank sync') : open({ type: 'account' })} />
             {overviewView?<CashFlow data={overviewView} month={sharedCaption} drill={(ids,label)=>drillSpending(ids,label,'Overview',rangeActive?overviewView.transactions:undefined)}/>:<p role={periodError?'alert':'status'}>{periodError||'Loading selected reporting period…'}</p>}
           </div>

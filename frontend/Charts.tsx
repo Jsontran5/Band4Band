@@ -4,7 +4,8 @@ import { Icon } from './icons'
 import { groupedAccounts, type GroupAccount } from './accounts'
 import { BankingHistory, SnapshotGuide } from './BankingHistory'
 import { recordedHistory } from './recordedHistory'
-import {dateInPeriod,type DateBounds} from './reportDates'
+import {dateInPeriod,reportingBounds,type DateBounds,type ReportingSelection} from './reportDates'
+import {ReportingPeriod} from './ReportingPeriod'
 
 type Money = (value: number, currency?: string) => string
 type Request = <T>(path: string, method?: string, body?: object, signal?: AbortSignal) => Promise<T>
@@ -16,8 +17,8 @@ export type HistoryPoint = {
 }
 type Account = GroupAccount & { id: number; name: string; currency: string; include_in_net_worth: number; balance_minor: number | null }
 
-export function Chart({ history, money, currency = 'USD', label = 'Recorded net worth', estimated = false, periodBounds }: {
-  history: ChartPoint[]; money: Money; currency?: string; label?: string; estimated?: boolean; periodBounds?: DateBounds
+export function Chart({ history, money, currency = 'USD', label = 'Recorded net worth', estimated = false, periodBounds, connectSnapshots = false }: {
+  history: ChartPoint[]; money: Money; currency?: string; label?: string; estimated?: boolean; periodBounds?: DateBounds; connectSnapshots?: boolean
 }) {
   const [range, setRange] = useState(0)
   const gradient = useId().replaceAll(':', '')
@@ -32,7 +33,8 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
   const points: ChartPoint[] = []
   for (const point of filtered) {
     const previous = points.at(-1)
-    if (!estimated && previous && Date.parse(point.date) - Date.parse(previous.date) > 86400000) {
+    if (connectSnapshots && point.value_minor === null) continue
+    if (!connectSnapshots && !estimated && previous && Date.parse(point.date) - Date.parse(previous.date) > 86400000) {
       points.push({ date: new Date(Date.parse(previous.date) + 86400000).toISOString().slice(0, 10), value_minor: null })
     }
     points.push(point)
@@ -64,8 +66,8 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
       {[[1, '1M'], [3, '3M'], [6, '6M'], [12, '1Y'], [0, 'All']].map(([value, text]) =>
         <button key={value} aria-pressed={range === value} onClick={() => setRange(Number(value))}>{text}</button>)}
     </div>}
-    {values.length === 1 ? <div className="history-start" data-history-start><span className="history-start-dot" aria-hidden="true" /><div><h3>{estimated ? 'One banking estimate available' : 'History tracking started'}</h3>
-      <p>{money(values[0], currency)} · {points.find(point => point.value_minor !== null)?.date}</p><small>{estimated ? 'More transaction coverage is needed for a historical line.' : 'One recorded day so far. Add a balance observation on another day to build your history.'}</small></div></div> : values.length > 0 ? <>
+    {values.length === 1 ? <div className="history-start" data-history-start><span className="history-start-dot" aria-hidden="true" /><div><h3>{estimated ? 'One banking estimate available' : periodBounds ? 'One snapshot in this period' : 'History tracking started'}</h3>
+      <p>{money(values[0], currency)} · {points.find(point => point.value_minor !== null)?.date}</p><small>{estimated ? 'More transaction coverage is needed for a historical line.' : periodBounds ? 'Choose a wider period to see more saved history, or record another balance.' : 'One recorded day so far. Add a balance observation on another day to build your history.'}</small></div></div> : values.length > 0 ? <>
       <div className="plot">
         <div className="chart-axis" aria-hidden="true">
           {high === low ? <span>{money(high, currency)}</span>
@@ -91,16 +93,21 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
       <div className="chart-caption"><span>{points[0].date}</span><span>{estimated ? 'Estimated banking balances' : 'Recorded balances'} · {currency}</span><span>{points.length > 1 && points.at(-1)!.date}</span></div>
     </> : <p className="empty">No complete recorded balances in this period.</p>}
     {missing > 0 && <p className="muted chart-gap-note">Missing or incomplete {estimated ? 'banking coverage' : 'balance dates'} leave gaps for this selection. No values are filled in.</p>}
+    {connectSnapshots && <p className="muted chart-gap-note">Lines connect saved snapshots across unrecorded days. Incomplete totals are omitted; no daily balances are filled in.</p>}
     {history.some(point => point.note) && <p className="muted chart-gap-note">Account additions change the tracked total. Hover an addition point for its saved-balance details.</p>}
   </div>
 }
 
-export function NetWorth({ accounts, history, mode, request, money, onStart, onSelectionChange, workspaceLabel, revision, onUpdateSnapshots, unified = false, periodBounds }: {
+export function NetWorth({ accounts, history, mode, request, money, onStart, onSelectionChange, workspaceLabel, revision, onUpdateSnapshots, unified = false }: {
   accounts: Account[]; history: HistoryPoint[]; mode: 'personal' | 'sandbox'; workspaceLabel?: string; request: Request; money: Money; onStart: () => void;
-  onSelectionChange: (ids: number[] | null) => void; revision: number; onUpdateSnapshots: () => void; unified?: boolean; periodBounds?: DateBounds
+  onSelectionChange: (ids: number[] | null) => void; revision: number; onUpdateSnapshots: () => void; unified?: boolean
 }) {
   const [chartMode, setChartMode] = useState('net')
   const [historyView, setHistoryView] = useState('snapshots')
+  const today = new Date().toLocaleDateString('en-CA')
+  const [historyPeriod, setHistoryPeriod] = useState<ReportingSelection>({period:'all',start:'',end:''})
+  const [historyMonth, setHistoryMonth] = useState(today.slice(0,7))
+  const periodBounds = reportingBounds(historyPeriod,historyMonth,today)
   const [excluded, setExcluded] = useState<number[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -202,9 +209,10 @@ export function NetWorth({ accounts, history, mode, request, money, onStart, onS
     {selected.length > 0 && !complete && <p className="muted">A selected account has no current balance. Totals are incomplete.</p>}
     </div>
     {excluded !== null && selected.length > 0 && <div className="net-worth-history">
+      <div className="net-worth-period"><ReportingPeriod scope="net-worth" value={historyPeriod} month={historyMonth} today={today} onChange={(value,month)=>{setHistoryPeriod(value);setHistoryMonth(month)}}/></div>
       <div className="segmented history-switch" aria-label="Balance history source"><button aria-pressed={historyView === 'snapshots'} onClick={() => setHistoryView('snapshots')}>Snapshots</button>
         <button disabled={mode === 'personal'} data-help="Estimate past banking balances from saved transactions. Investments and loans are excluded. Manual accounts use recorded balances." aria-pressed={historyView === 'estimates'} onClick={() => setHistoryView('estimates')}>Banking estimates</button></div>
-      {historyView === 'snapshots' ? <Chart periodBounds={periodBounds} history={points} money={money} label={'Recorded ' + (chartMode === 'net' ? 'net worth' : chartMode)} /> : <BankingHistory ids={selected.map(account => account.id)} measure={chartMode} request={request} money={money} revision={revision} renderChart={(points, title) => <Chart periodBounds={periodBounds} history={points} money={money} estimated label={title} />} />}
+      {historyView === 'snapshots' ? <Chart connectSnapshots periodBounds={periodBounds} history={points} money={money} label={'Recorded ' + (chartMode === 'net' ? 'net worth' : chartMode)} /> : <BankingHistory ids={selected.map(account => account.id)} measure={chartMode} request={request} money={money} revision={revision} renderChart={(points, title) => <Chart periodBounds={periodBounds} history={points} money={money} estimated label={title} />} />}
       <SnapshotGuide manual={mode === 'personal'} open={onUpdateSnapshots} />
     </div>}
   </section>
