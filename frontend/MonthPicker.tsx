@@ -40,7 +40,7 @@ export function MonthPicker({ label, value, onChange, disabled, max = '9999-12' 
     if (next) setYear(valueYear)
     setOpen(next)
   }}>
-    <PopoverTrigger className="month-picker-trigger" aria-label={label} aria-describedby={currentMonth} data-month={value} disabled={disabled}>
+    <PopoverTrigger type="button" className="month-picker-trigger" aria-label={label} aria-describedby={currentMonth} data-month={value} disabled={disabled}>
       <span className="month-picker-icon"><Icon name="calendar" /></span>
       <span className="month-picker-caption"><small>{label}</small><strong id={currentMonth}>{formatted}</strong></span>
       <Icon name="chevronDown" />
