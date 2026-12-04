@@ -7,6 +7,8 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from fastapi import FastAPI
+from finance.analytics import analytics_router
 from finance.api import create_app
 from finance.db import connect
 from finance.plaid_sandbox import save_accounts, save_transactions
@@ -15,6 +17,32 @@ from tests.test_spending import entry
 
 
 class RangeReports(TestCase):
+    def test_all_saved_includes_today_and_ahead_dated_bank_entries(self):
+        today=date.today()
+        from datetime import timedelta
+        tomorrow=today+timedelta(days=1)
+        rows=[entry(1,today.isoformat(),100),entry(2,tomorrow.isoformat(),200),
+              entry(3,tomorrow.isoformat(),300,pending=1),
+              entry(4,tomorrow.isoformat(),400,'income'),entry(5,tomorrow.isoformat(),999,'transfer')]
+        with TemporaryDirectory() as temporary:
+            database=Path(temporary)/'report.db'
+            database.touch()
+            app=FastAPI()
+            app.include_router(analytics_router(database,lambda db,month: rows))
+            with TestClient(app) as client:
+                for measure,expected in [('spending',600),('income',400),('cashflow',-200)]:
+                    report=client.get('/analytics',params={'month':today.strftime('%Y-%m'),'all_time':'true','status':'all','measure':measure}).json()
+                    self.assertEqual(report['net_minor'],expected)
+                    self.assertEqual(report['range_end'],tomorrow.isoformat())
+                    self.assertIsNone(report['previous_minor'])
+                    self.assertEqual(sum(p['net_minor'] or 0 for p in report['daily']),expected)
+                query={'month':today.strftime('%Y-%m'),'start':tomorrow.isoformat(),'end':tomorrow.isoformat(),'status':'all'}
+                custom=client.get('/analytics',params=query)
+                self.assertEqual(custom.status_code,200,custom.text)
+                self.assertEqual(custom.json()['eligible_ids'],[2,3])
+                query.update(start=today.isoformat(),end=today.isoformat())
+                self.assertEqual(client.get('/analytics',params=query).json()['eligible_ids'],[1])
+
     def test_cross_month_refunds_pending_filters_and_comparison(self):
         rows = [entry(1,'2024-01-15',1000), entry(2,'2024-02-29',300,'refund'),
                 entry(3,'2024-03-01',500,pending=1), entry(4,'2024-01-14',200),
@@ -84,7 +112,7 @@ class RangeReports(TestCase):
             subprocess.run(['node',str(root/'node_modules/typescript/bin/tsc'),str(root/'frontend/reportDates.ts'),'--target','ES2022','--module','commonjs','--skipLibCheck','--outDir',output],check=True,capture_output=True)
             script='const {reportDates}=require(process.argv[1]); console.log(JSON.stringify([reportDates("last-month","2024-03-31"),reportDates("last-quarter","2026-01-15"),reportDates("12-months","2026-01-15"),reportDates("quarter","2026-11-27")]));'
             values=json.loads(subprocess.check_output(['node','-e',script,str(Path(output)/'reportDates.js')],text=True))
-            self.assertEqual(values,[{'start':'2024-02-01','end':'2024-02-29'},{'start':'2025-10-01','end':'2025-12-31'},{'start':'2025-02-01','end':'2026-01-15'},{'start':'2026-10-01','end':'2026-11-27'}])
+            self.assertEqual(values,[{'start':'2024-02-01','end':'2024-02-29'},{'start':'2025-10-01','end':'2025-12-31'},{'start':'2025-01-16','end':'2026-01-15'},{'start':'2026-10-01','end':'2026-11-27'}])
 
     def test_shared_period_bounds_match_ledger_and_history_inclusively(self):
         root=Path(__file__).resolve().parents[1]
@@ -93,11 +121,19 @@ class RangeReports(TestCase):
             script='''const {reportingBounds,reportingCaption,dateInPeriod}=require(process.argv[1]);
 const custom={period:'custom',start:'2024-01-15',end:'2024-03-01'};
 const b=reportingBounds(custom,'2026-11','2026-11-27');
-console.log(JSON.stringify({b,include:['2024-01-14','2024-01-15','2024-02-29','2024-03-01','2024-03-02'].map(d=>dateInPeriod(d,b)),leap:reportingBounds({...custom,period:'month'},'2024-02','2026-11-27'),all:reportingBounds({...custom,period:'all'},'2026-11','2026-11-27'),caption:reportingCaption({...custom,period:'all'},'2026-11','2026-11-27'),saved:custom}));'''
+console.log(JSON.stringify({b,include:['2024-01-14','2024-01-15','2024-02-29','2024-03-01','2024-03-02'].map(d=>dateInPeriod(d,b)),leap:reportingBounds({...custom,period:'month'},'2024-02','2026-11-27'),all:reportingBounds({...custom,period:'all'},'2026-11','2026-11-27'),caption:reportingCaption({...custom,period:'all'},'2026-11','2026-11-27'),saved:custom,allIncludes:dateInPeriod('2026-11-28',reportingBounds({...custom,period:'all'},'2026-11','2026-11-27')),presets:Object.fromEntries(['last-month','quarter','last-quarter','ytd','last-year','12-months'].map(period=>[period,reportingBounds({...custom,period},'2026-11','2026-11-27')]))}));'''
             result=json.loads(subprocess.check_output(['node','-e',script,str(Path(output)/'reportDates.js')],text=True))
             self.assertEqual(result['include'],[False,True,True,True,False])
             self.assertEqual(result['b'],{'start':'2024-01-15','end':'2024-03-01'})
             self.assertEqual(result['leap'],{'start':'2024-02-01','end':'2024-02-29'})
-            self.assertEqual(result['all'],{'end':'2026-11-27'})
+            self.assertEqual(result['all'],{})
+            self.assertTrue(result['allIncludes'])
+            self.assertEqual(result['presets'],{
+                'last-month':{'start':'2026-10-01','end':'2026-10-31'},
+                'quarter':{'start':'2026-10-01','end':'2026-11-27'},
+                'last-quarter':{'start':'2026-07-01','end':'2026-09-30'},
+                'ytd':{'start':'2026-01-01','end':'2026-11-27'},
+                'last-year':{'start':'2025-01-01','end':'2025-12-31'},
+                '12-months':{'start':'2025-11-28','end':'2026-11-27'}})
             self.assertEqual(result['caption'],'All saved history')
             self.assertEqual(result['saved'],{'period':'custom','start':'2024-01-15','end':'2024-03-01'})

@@ -26,8 +26,8 @@ def analytics_router(database, transactions, initialize=lambda: None):
             raise HTTPException(422, 'Choose a comparison month before the reporting month.')
         if all_time and (start or end) or bool(start) != bool(end):
             raise HTTPException(422, 'Choose both start and end dates, or all time.')
-        if start and (start > end or end > date.today() or (end-start).days > 36600):
-            raise HTTPException(422, 'Choose an ordered date range ending no later than today, up to 100 years.')
+        if start and (start > end or (end-start).days > 36600):
+            raise HTTPException(422, 'Choose an ordered date range up to 100 years.')
         if comparison and (start or all_time):
             raise HTTPException(422, 'Date ranges compare with the preceding period automatically.')
         initialize()
@@ -42,8 +42,9 @@ def analytics_router(database, transactions, initialize=lambda: None):
             if start or all_time:
                 rows = selected(transactions(db, None))
                 if all_time:
-                    end = date.today()
-                    start = min((date.fromisoformat(tx['date']) for tx in rows if tx['date'] <= end.isoformat()), default=end)
+                    saved_dates = [date.fromisoformat(tx['date']) for tx in rows]
+                    end = max(saved_dates, default=date.today())
+                    start = min(saved_dates, default=end)
                     if (end-start).days > 36600:
                         raise HTTPException(422, 'Saved history exceeds 100 years. Choose a narrower custom range.')
                 result = spending_report(rows, [] if all_time else rows, month, date.today(), measure=measure, status=status, start=start, end=end)

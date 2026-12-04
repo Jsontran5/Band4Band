@@ -15,12 +15,18 @@ export function reportDates(period: ReportPeriod, today: string): { start: strin
   if (period === 'last-quarter') return {start:quarter===1?stamp(year-1,10):stamp(year,quarter-3),end:before(year,quarter)}
   if (period === 'ytd') return {start:stamp(year,1),end:today}
   if (period === 'last-year') return {start:stamp(year-1,1),end:stamp(year-1,12,31)}
-  if (period === '12-months') return {start:stamp(month===12?year:year-1, month===12?1:month+1),end:today}
+  if (period === '12-months') {
+    const anniversary = new Date(0)
+    anniversary.setFullYear(year-1,month-1,Math.min(Number(today.slice(8)),Number(before(year-1,month+1).slice(8))))
+    anniversary.setHours(12)
+    anniversary.setDate(anniversary.getDate()+1)
+    return {start:stamp(anniversary.getFullYear(),anniversary.getMonth()+1,anniversary.getDate()),end:today}
+  }
   return null
 }
 export const reportDateLabel = (value: string) => new Date(value+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
 export function reportingBounds(selection:ReportingSelection,month:string,today:string):DateBounds {
-  if(selection.period==='all') return {end:today}
+  if(selection.period==='all') return {}
   if(selection.period==='custom') return {start:selection.start,end:selection.end}
   if(selection.period==='month') {
     const [year,m]=month.split('-').map(Number)

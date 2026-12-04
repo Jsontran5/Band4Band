@@ -184,7 +184,7 @@ function EntryForm({ data, state, save, remove, busy }: {
 
 function CashFlow({ data, month, drill }: { data: Overview; month: string; drill: (ids: number[], label: string) => void }) {
   const [includePending,setIncludePending]=useState(true)
-  const entries=data.transactions.filter(tx=>(data.spending.is_range?tx.date>=data.spending.range_start!&&tx.date<=data.spending.range_end!:tx.date.slice(0,7)===data.spending.month&&Number(tx.date.slice(8))<=data.spending.through_day)&&tx.currency==='USD'&&!tx.needs_review&&!tx.transfer_pair_id&&['income','expense','refund'].includes(tx.kind))
+  const entries=data.transactions.filter(tx=>(data.spending.is_range?tx.date>=data.spending.range_start!&&tx.date<=data.spending.range_end!:tx.date.slice(0,7)===data.spending.month)&&tx.currency==='USD'&&!tx.needs_review&&!tx.transfer_pair_id&&['income','expense','refund'].includes(tx.kind))
   const eligible=entries.filter(tx=>includePending||!tx.pending)
   const pending=entries.filter(tx=>tx.pending)
   const pendingIncome=pending.filter(tx=>tx.kind==='income').reduce((s,tx)=>s+tx.amount_minor,0)

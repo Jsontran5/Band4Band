@@ -35,7 +35,12 @@ def spending_report(transactions, previous, month, today, *, measure='spending',
                 and not tx.get('removed') and not tx.get('transfer_pair_id') and tx['kind'] in (
                     {'income'} if measure == 'income' else {'income', 'expense', 'refund'} if measure == 'cashflow' else {'expense', 'refund'}))
 
-    current = [tx for tx in transactions if eligible(tx) and (start.isoformat() <= tx['date'] <= end.isoformat() if range_mode else tx['date'][:7] == month and int(tx['date'][8:]) <= through)]
+    current = [tx for tx in transactions if eligible(tx) and (start.isoformat() <= tx['date'] <= end.isoformat() if range_mode else tx['date'][:7] == month)]
+    # Saved bank entries can be dated ahead of the local calendar. A selected
+    # month includes those entries without manufacturing activity on later days.
+    plotted_through = through if range_mode else max([through, *[int(tx['date'][8:]) for tx in current]])
+    if not range_mode and month >= today.isoformat()[:7]:
+        comparison_days = min(plotted_through, prior_days)
     prior = [tx for tx in previous if eligible(tx) and (bool(prior_start) and prior_start.isoformat() <= tx['date'] <= prior_end.isoformat() if range_mode else tx['date'][:7] == prior_month and int(tx['date'][8:]) <= comparison_days)]
 
     def signed(tx):
@@ -96,8 +101,8 @@ def spending_report(transactions, previous, month, today, *, measure='spending',
         prior_cumulative += sum(signed(tx) for tx in prior_by_day.get(number, []))
         point_date = min(end, day_date.replace(day=monthrange(day_date.year, day_date.month)[1])) if monthly_points else day_date
         daily.append({'day': number, 'date': point_date.isoformat(), 'purchases_minor': purchases,
-                      'refunds_minor': refunds, 'net_minor': day_net if number <= through else None,
-                      'cumulative_minor': cumulative if number <= through else None,
+                      'refunds_minor': refunds, 'net_minor': day_net if number <= plotted_through else None,
+                      'cumulative_minor': cumulative if number <= plotted_through else None,
                       'previous_cumulative_minor': prior_cumulative if prior and number <= comparison_days and not monthly_points else None,
                       'pending_count': sum(bool(tx.get('pending')) for tx in entries),
                       'transaction_ids': [tx['id'] for tx in entries]})
