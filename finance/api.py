@@ -101,6 +101,13 @@ class ChartSelection(BaseModel):
     excluded_account_ids: Annotated[list[Annotated[int, Field(strict=True, gt=0)]], Field(max_length=1000)] = []
 
 
+class InvestmentOrder(BaseModel):
+    account_ids: list[Annotated[str, StringConstraints(min_length=1, max_length=512)]] = Field(default_factory=list, max_length=1000)
+
+
+OrderScope = Annotated[str, StringConstraints(pattern=r'^(?:demo:)?(?:personal|sandbox|live)(?::(?:banking|investments|combined))?$')]
+
+
 def account(db, account_id):
     row = db.execute("SELECT * FROM accounts WHERE id=?", (account_id,)).fetchone()
     if row is None:
@@ -296,6 +303,24 @@ def create_app(database: Path = DATABASE, static: Path = ROOT / "dist"):
             atomic_write(database.with_suffix('.sandbox-scenario'), item.scenario.encode('ascii'))
         except OSError:
             raise HTTPException(503, 'Could not save the Sandbox scenario. Try again.') from None
+        return item
+
+    @app.get('/api/investment-order/{scope}', response_model=InvestmentOrder)
+    def get_investment_order(scope: OrderScope):
+        path = database.with_suffix('.investment-order-' + scope.replace(':', '-') + '.json')
+        try:
+            return InvestmentOrder.model_validate_json(path.read_text(encoding='utf-8'))
+        except (FileNotFoundError, ValueError):
+            return InvestmentOrder()
+
+    @app.put('/api/investment-order/{scope}', response_model=InvestmentOrder)
+    def set_investment_order(scope: OrderScope, item: InvestmentOrder):
+        from .recovery import atomic_write
+        item = InvestmentOrder(account_ids=list(dict.fromkeys(item.account_ids)))
+        try:
+            atomic_write(database.with_suffix('.investment-order-' + scope.replace(':', '-') + '.json'), item.model_dump_json().encode('utf-8'))
+        except OSError:
+            raise HTTPException(503, 'Could not save the investment account order. Try again.') from None
         return item
 
     @app.get("/api/chart-selection/{mode}", response_model=ChartSelection)

@@ -1,4 +1,15 @@
-type NamedAccount = {id:string;name:string}
+type NamedAccount = {id:string;name:string;subtype?:string|null}
+function defaultRank(account:NamedAccount) {
+  const name=account.name.toLowerCase(), type=(account.subtype??'').toLowerCase()
+  if(name.includes('robinhood')) {
+    if(/crypto/.test(name+' '+type))return 1
+    if(/ira|roth/.test(name+' '+type))return 2
+    return 0
+  }
+  if(/traditional/.test(name)&&/401/.test(name+' '+type))return 3
+  if(/401/.test(name+' '+type)&&!/roth|traditional/.test(name))return 4
+  return 5
+}
 export function readInvestmentOrder(value:string|null):string[] {
   try {
     const parsed:unknown=JSON.parse(value??'null')
@@ -10,7 +21,7 @@ export function orderInvestmentAccounts<T extends NamedAccount>(accounts:T[],sav
   return [...accounts].sort((a,b)=>{
     const ar=rank.get(a.id),br=rank.get(b.id)
     if(ar!==undefined||br!==undefined)return (ar??Infinity)-(br??Infinity)
-    return Number(/robinhood/i.test(b.name))-Number(/robinhood/i.test(a.name))||a.name.localeCompare(b.name)||a.id.localeCompare(b.id)
+    return defaultRank(a)-defaultRank(b)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id)
   })
 }
 export function moveInvestmentAccount(ids:string[],id:string,offset:-1|1) {

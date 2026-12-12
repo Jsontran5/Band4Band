@@ -6,7 +6,7 @@ import { SnapshotGuide } from './BankingHistory'
 import { ViewSelector } from './ViewSelector'
 import {InvestmentCashFlow} from './InvestmentCashFlow'
 import {HoldingHistory} from './HoldingHistory'
-import {readInvestmentOrder,orderInvestmentAccounts,moveInvestmentAccount} from './investmentAccountOrder'
+import {orderInvestmentAccounts,moveInvestmentAccount} from './investmentAccountOrder'
 import {positionMetrics,positiveUsdHoldings,positiveUsdPosition} from './positionMetrics'
 
 type Request = <T>(path: string, method?: string, body?: object, signal?: AbortSignal) => Promise<T>
@@ -33,12 +33,29 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
   sandbox: boolean; managed?: boolean; live?: boolean; request: Request; money: Money; openBank: () => void; onChanged: () => void; openTestScenario?: () => void; periodBounds?: DateBounds; demo?:boolean; preferenceKey?:string
 }) {
   const path = live ? '/plaid/live/investments' : sandboxPath
-  const orderKey='finance-investment-account-order:'+preferenceKey
-  const [accountOrder,setAccountOrder]=useState<string[]>(()=>{try{return readInvestmentOrder(localStorage.getItem(orderKey))}catch{return []}})
+  const orderPath='/investment-order/'+encodeURIComponent(preferenceKey)
+  const [accountOrder,setAccountOrder]=useState<string[]>([])
+  const [orderReady,setOrderReady]=useState(false)
+  const [orderBusy,setOrderBusy]=useState(false)
   const [orderMessage,setOrderMessage]=useState('')
-  function saveOrder(next:string[]) {
-    setAccountOrder(next)
-    try {if(next.length)localStorage.setItem(orderKey,JSON.stringify(next));else localStorage.removeItem(orderKey);setOrderMessage('Account order saved in this browser.')}catch{setOrderMessage('Order changed for this visit. Browser storage is unavailable.')}
+  const [orderAttempt,setOrderAttempt]=useState(0)
+  useEffect(()=>{
+    const controller=new AbortController()
+    setOrderReady(false)
+    request<{account_ids:string[]}>(orderPath,'GET',undefined,controller.signal)
+      .then(result=>{if(!controller.signal.aborted){setAccountOrder(result.account_ids);setOrderReady(true);setOrderMessage('')}})
+      .catch(()=>{if(!controller.signal.aborted)setOrderMessage('Could not load saved account order. Retry before rearranging.')})
+    return()=>controller.abort()
+  },[request,orderPath,orderAttempt])
+  async function saveOrder(next:string[]) {
+    if(!orderReady||orderBusy)return
+    setOrderBusy(true)
+    try {
+      const saved=await request<{account_ids:string[]}>(orderPath,'PUT',{account_ids:next})
+      setAccountOrder(saved.account_ids)
+      setOrderMessage('Account order saved on this computer.')
+    }catch{setOrderMessage('Could not save account order. Try again. Your saved order was kept.')}
+    finally{setOrderBusy(false)}
   }
   const [data, setData] = useState<Portfolio>()
   const [activity, setActivity] = useState<ActivityPage>()
@@ -171,9 +188,9 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
         </div>}
           {tab==='holdings'&&<>
           <details className="investment-order"><summary>Arrange accounts</summary>
-            <p className="analytics-note">Move accounts up or down. Saved in this browser for this workspace. Robinhood accounts appear first when no custom order is saved.</p>
-            <ol>{orderedAccounts.map((owner,index)=><li key={owner.id}><span>{owner.name}</span><div><button className="secondary small" aria-label={'Move '+owner.name+' up'} disabled={index===0} onClick={()=>saveOrder(moveInvestmentAccount(orderedAccounts.map(item=>item.id),owner.id,-1))}>↑ Up</button><button className="secondary small" aria-label={'Move '+owner.name+' down'} disabled={index===orderedAccounts.length-1} onClick={()=>saveOrder(moveInvestmentAccount(orderedAccounts.map(item=>item.id),owner.id,1))}>↓ Down</button></div></li>)}</ol>
-            <button className="secondary small" onClick={()=>saveOrder([])}>Reset account order</button><p className="analytics-note" role="status">{orderMessage}</p>
+            <p className="analytics-note">Move accounts up or down. Saved with this workspace on this computer, across browser sessions and app relaunches.</p>
+            <ol>{orderedAccounts.map((owner,index)=><li key={owner.id}><span>{owner.name}</span><div><button className="secondary small" aria-label={'Move '+owner.name+' up'} disabled={!orderReady||orderBusy||index===0} onClick={()=>saveOrder(moveInvestmentAccount(orderedAccounts.map(item=>item.id),owner.id,-1))}>↑ Up</button><button className="secondary small" aria-label={'Move '+owner.name+' down'} disabled={!orderReady||orderBusy||index===orderedAccounts.length-1} onClick={()=>saveOrder(moveInvestmentAccount(orderedAccounts.map(item=>item.id),owner.id,1))}>↓ Down</button></div></li>)}</ol>
+            <button className="secondary small" disabled={!orderReady||orderBusy} onClick={()=>void saveOrder([])}>Reset account order</button>{!orderReady&&<button className="secondary small" onClick={()=>setOrderAttempt(value=>value+1)}>Retry saved order</button>}<p className="analytics-note" role="status">{orderMessage}</p>
           </details>
           </>}
         </div>
