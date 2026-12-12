@@ -23,7 +23,7 @@ A local-first personal finance app for tracking accounts, transactions, budgets,
 1. Install **Python 3.13** and **Node.js 22.12 or later**.
 2. Clone or download this repository. On **Windows**, run **Setup Finance.cmd**. On **macOS**, open Terminal in the project folder and run `bash "Setup Finance.command"`. Setup installs dependencies and builds the frontend.
 3. Copy [.env.example](.env.example) to `.env`. Use `APP_MODE=production` for your own accounts, or `APP_MODE=demo` for isolated sample data. Manual accounts work without Plaid credentials.
-4. Run **Start Finance.cmd** on Windows, or `bash "Start Finance.command"` on macOS. The app opens in your browser and listens only on `127.0.0.1`. Keep its console open while using it.
+4. Run **Start Finance.cmd** on Windows, or `bash "Start Finance.command"` on macOS. The app opens at **http://127.0.0.1:38473/** on both systems and listens only on your computer. Keep its console open while using it. If another app occupies that port, Finance shows an error instead of switching addresses.
 
 You can also launch from PowerShell:
 

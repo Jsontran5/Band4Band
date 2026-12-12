@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import StringIO
 import json
 import os
+import socket
 from pathlib import Path
 import subprocess
 import sys
@@ -144,6 +145,32 @@ class LauncherTests(TestCase):
             factory.assert_not_called()
             browser.assert_called_once_with(self.state)
 
+    def test_default_port_is_fixed_and_bound_only_to_loopback(self):
+        from finance.__main__ import PORT
+        listener=Mock()
+        listener.getsockname.return_value=('127.0.0.1',PORT)
+        with patch('finance.__main__.socket.socket') as sockets, patch('finance.__main__.uvicorn.Server') as server, patch('finance.__main__.threading.Thread'), patch('sys.stdout',new_callable=StringIO):
+            sockets.return_value.__enter__.return_value=listener
+            server.return_value.run.side_effect=KeyboardInterrupt
+            main(state=self.state,app_factory=Mock())
+            listener.bind.assert_called_once_with(('127.0.0.1',38473))
+            self.assertEqual(server.call_args.args[0].port,38473)
+        self.assertFalse(self.state.exists())
+
+    def test_occupied_port_does_not_start_app_or_open_other_service(self):
+        with socket.socket() as occupied:
+            occupied.bind(('127.0.0.1',0))
+            occupied.listen()
+            port=occupied.getsockname()[1]
+            factory=Mock()
+            with patch('finance.__main__.open_existing') as browser, patch('finance.__main__.uvicorn.Server') as server:
+                with self.assertRaisesRegex(SystemExit,'port may be in use or reserved'):
+                    main(state=self.state,app_factory=factory,port=port)
+                factory.assert_not_called()
+                server.assert_not_called()
+                browser.assert_not_called()
+            self.assertFalse(self.state.exists())
+
     def test_owner_publishes_instance_identity_and_cleans_up(self):
         app = Mock()
         with patch('finance.__main__.uvicorn.Server') as server, patch('finance.__main__.threading.Thread') as thread, patch('sys.stdout', new_callable=StringIO):
@@ -155,7 +182,7 @@ class LauncherTests(TestCase):
                 self.assertIn((instance.INSTANCE_HEADER, saved['identity']), config.headers)
                 raise KeyboardInterrupt
             server.return_value.run.side_effect = run
-            main(state=self.state, app_factory=lambda: app)
+            main(state=self.state, app_factory=lambda: app, port=0)
             thread.return_value.start.assert_called_once()
         self.assertFalse(self.state.exists())
 
@@ -175,7 +202,7 @@ app=FastAPI(lifespan=lifespan)
 @app.get('/')
 def home(): return {'fixture':True}
 with patch('finance.instance.webbrowser.open',return_value=True):
-    main(state=Path(sys.argv[1]),app_factory=lambda:app)
+    main(state=Path(sys.argv[1]),app_factory=lambda:app,port=0)
 '''
         marker = self.root / 'starts.txt'
         process = subprocess.Popen([sys.executable, '-c', script, str(self.state), str(marker)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
