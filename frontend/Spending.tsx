@@ -145,7 +145,7 @@ export function SpendingPage({ month, money, drill: openDrill, changeMonth, sand
   filters: ReportFilters; setFilters: (value: ReportFilters) => void; revision: number;
   renderTransactions: (rows:Transaction[]) => ReactNode
 }) {
-  const [categorySource, setCategorySource] = useState('bank')
+  const [categorySource, setCategorySource] = useState('local')
   const [report, setReport] = useState<SpendingReport>()
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -244,7 +244,7 @@ export function SpendingPage({ month, money, drill: openDrill, changeMonth, sand
           <p className="analytics-note">Select a day for exact transactions. Calendar amounts are rounded; only saved entries appear on future dates.</p>
         </section>}
         {!cashflow ? <section className="card"><div className="section-heading"><h2>{income ? 'Income' : 'Purchases'} by category</h2>
-          {sandbox && <select aria-label="Category source" value={source} onChange={event => setCategorySource(event.target.value)}><option value="bank">Bank categories</option><option value="local">Your categories</option></select>}</div>
+          {sandbox && <select aria-label="Category source" value={source} onChange={event => setCategorySource(event.target.value)}><option value="local">Your categories</option><option value="bank">Bank categories</option></select>}</div>
           <CategoryDonut rows={rows} money={money} drill={drill} income={income} />
         </section> : <section className="card"><h2>What makes up your cash flow</h2><p className="analytics-note">Income minus purchases, plus refunds. Transfers and investment activity are excluded.</p>
           {['income', 'expense', 'refund'].map(kind => <button className="cashflow-drill" key={kind} onClick={() => drill(report.eligible_ids.filter(id => report.kind_ids?.[kind]?.includes(id)), kind === 'income' ? 'Cash flow · Income' : kind === 'expense' ? 'Cash flow · Purchases' : 'Cash flow · Refunds')}>
