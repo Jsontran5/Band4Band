@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { createRoot } from 'react-dom/client'
 import { Icon } from './icons'
 import { BankSync } from './BankSync'
+import { RemovalReview } from './RemovalReview'
 import { TransactionDetails } from './TransactionDetails'
 import { AccountList, type Account } from './AccountList'
 import { groupedAccounts } from './accounts'
@@ -699,6 +700,7 @@ function App({appLock}:{appLock:LockControls}) {
         </section>
         <aside id="review-tools" className="review-station" aria-label="Transaction review" tabIndex={-1}>
           <h2>Transaction review</h2>
+          {synced && <RemovalReview key={mode + scenario} request={request} money={money} revision={ready.transactions} refresh={()=>setRevision(value=>value+1)} />}
           {reviewMessage && <p className="notice" role="status">{reviewMessage}</p>}
           <TransferReview path={(synced ? previewPath : '') + '/review/transfers'} request={request} money={money} revision={ready.transactions} focusId={transferFocus} setFocusId={setTransferFocus}
             complete={message => { setReviewMessage(message); setRevision(value => value + 1) }} />

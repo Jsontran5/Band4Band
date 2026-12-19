@@ -247,6 +247,12 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 .transaction-workspace { grid-area: ledger; }
 .review-station { grid-area: review; background: var(--raised); border-radius: var(--radius); padding: 20px; min-width: 0; }
 .review-station > h2 { margin-bottom: 15px; }
+.removal-panel { margin-bottom: 14px; overflow-wrap: anywhere; }
+.removal-panel > summary { font-weight: 650; }
+.removal-panel > details { margin-top: 12px; }
+.removal-item { display: grid; gap: 7px; padding: 13px 0; border-top: 1px solid var(--line); }
+.removal-item small, .removal-panel .rules-scroll small { display: block; font-size: .8rem; }
+.removal-item .inline-actions { flex-wrap: wrap; }
 .review-station .review-heading { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .review-station .review-heading select { width: 100%; }
 .review-station .transfer-panel { margin-bottom: 13px; }
