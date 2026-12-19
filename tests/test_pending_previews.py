@@ -90,6 +90,66 @@ class PendingLifecycleTests(TestCase):
         with connect(self.source, write=True) as db:
             save_transactions(db, list(added), list(modified), list(removed))
 
+    def test_posted_removal_reversible_and_reappearance_clears_review(self):
+        from finance.sandbox_preview import record_preview_snapshot
+        with connect(self.source, write=True) as db:
+            snapshot = record_preview_snapshot(db)
+            db.execute("UPDATE preview_snapshots SET date=? WHERE id=?",
+                       ((date.today()-timedelta(days=1)).isoformat(), snapshot))
+            db.execute("UPDATE accounts SET current_minor=current_minor-4000 WHERE id='card'")
+            record_preview_snapshot(db)
+        tx = self.tx('posted', pending=False)
+        self.save([tx])
+        removal = [{'transaction_id': 'posted'}]
+        self.save(removed=removal)
+        item, = self.get('/removals')['items']
+        self.assertEqual(item['action'], 'review')
+        self.assertEqual(item['balance']['including'], 0)
+        self.assertEqual(item['balance']['without'], 4000)
+        self.assertEqual(self.get('/analytics')['net_minor'], 4000)
+        url = self.path + '/removals/' + str(item['id'])
+        decision = dict(action='dismiss', version=item['version'])
+        self.assertTrue(self.client.post(url, json=decision).is_success)
+        self.assertEqual(self.client.post(url, json=decision).status_code, 409)
+        self.save(removed=removal)
+        self.assertEqual(self.get('/analytics')['net_minor'], 0)
+        version = self.get('/removals')['items'][0]['version']
+        self.assertTrue(self.client.post(url, json=dict(action='restore', version=version)).is_success)
+        self.save(removed=removal)
+        self.assertEqual(self.get('/analytics')['net_minor'], 4000)
+        self.save(modified=[tx])
+        report = self.get('/removals')
+        self.assertEqual(report['items'], [])
+        self.assertEqual(report['events'][0]['action'], 'returned')
+
+    def test_delayed_replacement_requires_confirmation_and_pending_holds_stay_hidden(self):
+        self.save([self.tx('hold')])
+        self.save([self.tx('original', pending=False, pending_transaction_id='hold')])
+        self.save(removed=[{'transaction_id':'original'}])
+        self.save([self.tx('replacement', pending=False)])
+        item, = self.get('/removals')['items']
+        self.assertEqual(item['action'], 'possible_duplicate')
+        self.assertEqual(len(item['matches']), 1)
+        self.assertEqual(self.get('/analytics')['net_minor'], 4000)
+        url = self.path + '/removals/' + str(item['id'])
+        body = dict(action='restore', version=item['version'])
+        self.assertEqual(self.client.post(url, json=body).status_code, 409)
+        self.assertTrue(self.client.post(url, json=dict(body, confirm_duplicate=True)).is_success)
+        self.assertEqual(self.get('/analytics')['net_minor'], 8000)
+        self.assertEqual(self.get('/analytics',status='pending')['eligible_ids'], [])
+
+    def test_removed_replacement_and_legacy_backfill(self):
+        self.save([self.tx('a', pending=False), self.tx('b', pending=False)])
+        self.save(removed=[{'transaction_id':'a'}])
+        self.assertEqual(self.get('/removals')['items'][0]['removed'], 1)
+        self.save(removed=[{'transaction_id':'b'}])
+        self.assertEqual([r['removed'] for r in self.get('/removals')['items']], [0, 0])
+        with connect(self.source, write=True) as db:
+            db.execute('DROP TABLE removal_events')
+            db.execute('UPDATE transactions SET removed=1')
+        self.assertEqual([r['action'] for r in self.get('/removals')['items']], ['legacy', 'legacy'])
+        self.assertEqual(len(self.get('/removals')['events']), 2)
+
     def test_replacement_amount_category_month_removal_and_repeated_sync(self):
         self.save([self.tx('pending')])
         data = self.get()

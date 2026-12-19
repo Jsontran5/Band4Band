@@ -170,6 +170,8 @@ def changes(call, token, checkpoint):
 
 
 def save_transactions(db, added, modified, removed):
+    from .removals import reconcile_sync
+    imported = []
     superseded = []
     for tx in added + modified:
         db.execute("""
@@ -198,10 +200,10 @@ def save_transactions(db, added, modified, removed):
               kind=excluded.kind,pending=excluded.pending,removed=0
         """, (tx["transaction_id"], tx["account_id"], tx["date"], tx.get("merchant_name") or tx["name"],
               amount, currency, kind, int(tx["pending"])))
+        imported.append(tx["transaction_id"])
         if tx.get("pending_transaction_id"):
             superseded.append(tx["pending_transaction_id"])
-    db.executemany("UPDATE transactions SET removed=1 WHERE id=?",
-                   [(value,) for value in superseded] + [(tx["transaction_id"],) for tx in removed])
+    reconcile_sync(db, imported, superseded, removed)
     if db.execute("SELECT 1 FROM sqlite_schema WHERE name='preview_edits'").fetchone():
         for tx in added + modified:
             if tx.get("pending_transaction_id"):

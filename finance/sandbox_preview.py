@@ -40,6 +40,8 @@ class BudgetEdit(BaseModel):
 
 
 def initialize_preview(db):
+    from .removals import initialize_removals
+    initialize_removals(db)
     from .budgeting import initialize_budget
     initialize_budget(db)
     version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -222,6 +224,8 @@ def sandbox_preview_router(database, initialize_sandbox, *, path=None):
             if not db.execute("SELECT 1 FROM preview_snapshots LIMIT 1").fetchone():
                 record_preview_snapshot(db)
 
+    from .removals import removal_router
+    router.include_router(removal_router(path, initialize))
     router.include_router(review_router(path, sandbox=True, initialize=initialize))
     router.include_router(analytics_router(path, preview_transactions, initialize))
     from .budgeting import budget_router

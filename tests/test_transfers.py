@@ -102,6 +102,11 @@ class TransferTests(TestCase):
         self.confirm()
         with connect(self.path, write=True) as db:
             save_transactions(db, [], [], [{'transaction_id': 'in'}])
+        self.assertTrue(self.client.get(self.prefix).json()['saved'][0]['valid'])
+        review = '/api/plaid/sandbox/preview/removals'
+        item = self.client.get(review).json()['items'][0]
+        result = self.client.post(f"{review}/{item['id']}", json={'version': item['version'], 'action': 'dismiss'})
+        self.assertEqual(result.status_code, 200)
         link = self.client.get(self.prefix).json()['saved'][0]
         self.assertFalse(link['valid'])
         self.assertEqual(self.overview()['spending_minor'], 10000)
