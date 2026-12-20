@@ -1,0 +1,5 @@
+/build/
+/stage/
+/logs/
+/*.ipa
+/Payload/

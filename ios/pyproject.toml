@@ -1,0 +1,23 @@
+[tool.briefcase]
+project_name = "Band4Band"
+bundle = "io.github.jsontran5"
+version = "0.1.0"
+author = "Band4Band"
+url = "https://github.com/Jsontran5/Band4Band"
+
+[tool.briefcase.app.band4band]
+formal_name = "Band4Band"
+description = "Offline finance tracker (fictional demo)"
+sources = ["src/band4band", "stage/finance", "stage/dist"]
+
+[tool.briefcase.app.band4band.iOS]
+min_os_version = "17.0"
+requirement_installer_args = ["--extra-index-url", "https://pypi.flet.dev"]
+requires = [
+  "toga-iOS==0.6.0",
+  "fastapi==0.141.1",
+  "uvicorn==0.53.0",
+  "pydantic==2.14.3",
+  "cryptography==47.0.0",
+  "cffi==2.0.0",
+]
