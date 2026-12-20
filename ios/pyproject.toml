@@ -2,7 +2,8 @@
 project_name = "Band4Band"
 bundle = "io.github.jsontran5"
 version = "0.1.0"
-author = "Band4Band"
+authors = [{name = "Band4Band"}]
+license = "LicenseRef-UnknownLicense"
 url = "https://github.com/Jsontran5/Band4Band"
 
 [tool.briefcase.app.band4band]
