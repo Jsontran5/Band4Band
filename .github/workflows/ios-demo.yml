@@ -35,7 +35,10 @@ jobs:
         working-directory: ios
         run: |
           project=$(find build -name Band4Band.xcodeproj -print -quit)
-          xcodebuild build -quiet -project "$project" -configuration Release -sdk iphoneos -arch arm64 CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$PWD/Payload"
+          # Python's build phase signs each extension even for an unsigned app.
+          # Use temporary ad hoc signatures. Sideloadly signs for the device.
+          sed -i '' 's/install_python Support/export EXPANDED_CODE_SIGN_IDENTITY=-\\ninstall_python Support/' "$project/project.pbxproj"
+          xcodebuild build -quiet -project "$project" -configuration Release -sdk iphoneos -arch arm64 CODE_SIGNING_ALLOWED=NO EXPANDED_CODE_SIGN_IDENTITY=- CONFIGURATION_BUILD_DIR="$PWD/Payload"
           test -f Payload/Band4Band.app/Band4Band
           zip -qry Band4Band-demo.ipa Payload/Band4Band.app
       - uses: actions/upload-artifact@v4
@@ -44,6 +47,7 @@ jobs:
           path: ios/Band4Band-demo.ipa
           retention-days: 1
       - name: Verify the dashboard in an iPhone simulator
+        if: success() || failure()
         working-directory: ios
         run: |
           device=$(xcrun simctl list devices available -j | python -c 'import json,sys; print(next(d["udid"] for group in json.load(sys.stdin)["devices"].values() for d in group if d["name"].startswith("iPhone")))')
@@ -55,6 +59,7 @@ jobs:
           SIMCTL_CHILD_BRIEFCASE_CONSOLE_OUTPUT=1 SIMCTL_CHILD_B4B_SMOKE=1 xcrun simctl launch --stdout="$PWD/demo.log" --stderr="$PWD/errors.log" "$device" "$bundle"
           for attempt in {1..60}; do
             if grep -q B4B_RENDER_OK demo.log; then xcrun simctl io "$device" screenshot dashboard.png; exit 0; fi
+            if grep -q Traceback errors.log; then sleep 1; break; fi
             sleep 2
           done
           cat demo.log errors.log
