@@ -1,0 +1,61 @@
+name: iOS demo
+on:
+  push:
+    branches: [codex/ios-prototype]
+    paths: ['ios/**', '.github/workflows/ios-demo.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Stage the existing app
+        run: |
+          npm ci
+          npm run build
+          python ios/stage.py
+          python -m pip install -U pip briefcase==0.4.8
+      - name: Generate Xcode project and build simulator
+        working-directory: ios
+        run: |
+          briefcase create iOS --no-input
+          briefcase build iOS --no-input
+      - name: Build unsigned device package
+        working-directory: ios
+        run: |
+          project=$(find build -name Band4Band.xcodeproj -print -quit)
+          xcodebuild build -quiet -project "$project" -configuration Release -sdk iphoneos -arch arm64 CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$PWD/Payload"
+          test -f Payload/Band4Band.app/Band4Band
+          zip -qry Band4Band-demo.ipa Payload/Band4Band.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Band4Band-unsigned-demo
+          path: ios/Band4Band-demo.ipa
+          retention-days: 1
+      - name: Verify the dashboard in an iPhone simulator
+        working-directory: ios
+        run: |
+          device=$(xcrun simctl list devices available -j | python -c 'import json,sys; print(next(d["udid"] for group in json.load(sys.stdin)["devices"].values() for d in group if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          app=$(find build -path '*/Debug-iphonesimulator/Band4Band.app' -print -quit)
+          xcrun simctl install "$device" "$app"
+          bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+          SIMCTL_CHILD_B4B_SMOKE=1 xcrun simctl launch --stdout="$PWD/demo.log" --stderr="$PWD/errors.log" "$device" "$bundle"
+          for attempt in {1..60}; do
+            if grep -q B4B_RENDER_OK demo.log; then exit 0; fi
+            sleep 2
+          done
+          cat demo.log errors.log
+          exit 1
