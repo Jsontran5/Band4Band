@@ -30,6 +30,11 @@ jobs:
         working-directory: ios
         run: |
           briefcase create iOS --no-input
+          # Fail if Briefcase silently falls back to the template's bee artwork.
+          catalog=$(find build -type d -name Images.xcassets -print -quit)
+          for icon in "$catalog"/AppIcon.appiconset/icon-*.png "$catalog"/Splash.imageset/splash-*.png; do
+            cmp "resources/graph-${icon##*-}" "$icon"
+          done
           briefcase build iOS --no-input
       - name: Build unsigned device package
         working-directory: ios

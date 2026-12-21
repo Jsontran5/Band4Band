@@ -13,6 +13,8 @@ sources = ["src/band4band", "stage/finance", "stage/dist"]
 
 [tool.briefcase.app.band4band.iOS]
 min_os_version = "17.0"
+icon = "resources/graph"
+splash_background_color = "#15203A"
 requirement_installer_args = ["--extra-index-url", "https://pypi.flet.dev"]
 requires = [
   "toga-iOS==0.6.0",
