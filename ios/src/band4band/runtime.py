@@ -1,4 +1,5 @@
 """Launch the desktop API inside the app, without its desktop process manager."""
+from http.client import HTTPConnection, HTTPException
 import importlib.util
 import os
 from pathlib import Path
@@ -25,6 +26,11 @@ def start(data_dir: Path):
     sys.modules["uvicorn"] = importlib.util.module_from_spec(spec)
     from uvicorn.config import Config
     sys.modules["uvicorn"].Config = Config
+    return serve(app)
+
+
+def serve(app):
+    from uvicorn.config import Config
     from uvicorn.server import Server
 
     listener = socket.socket()
@@ -43,3 +49,30 @@ def start(data_dir: Path):
             raise RuntimeError("Local API failed to start")
         time.sleep(0.05)
     return f"http://127.0.0.1:{port}/", server, thread
+
+
+def recover(url, server, thread):
+    # Probe the actual listener. A running thread alone doesn't prove that
+    # iOS kept its listening socket alive when the scene was suspended.
+    for _ in range(3):
+        if not thread.is_alive():
+            break
+        conn = HTTPConnection("127.0.0.1", server.config.port, timeout=1)
+        try:
+            conn.request("GET", "/api/app-lock/status")
+            response = conn.getresponse()
+            response.read()
+            if response.status == 200:
+                return url, server, thread
+        except (OSError, HTTPException):
+            pass
+        finally:
+            conn.close()
+        time.sleep(0.2)
+
+    server.should_exit = True
+    thread.join(timeout=4)
+    if thread.is_alive():
+        raise RuntimeError("Previous API is still shutting down")
+    # Reuse the same FastAPI instance, lock and SQLite location.
+    return serve(server.config.app)

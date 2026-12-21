@@ -6,8 +6,8 @@ type Status={enabled:boolean;locked:boolean;unavailable:boolean;retry_after:numb
 export type LockControls={enabled:boolean;lock:()=>void;settings:()=>void}
 const eventKey='finance-app-lock-event'
 
-async function access(path:string,body?:object):Promise<Status> {
-  const response=await fetch('/api/app-lock/'+path,{method:body?'POST':'GET',cache:'no-store',headers:body?{'Content-Type':'application/json','X-Finance-Request':'1'}:{},body:body?JSON.stringify(body):undefined})
+async function access(path:string,body?:object,signal?:AbortSignal):Promise<Status> {
+  const response=await fetch('/api/app-lock/'+path,{signal,method:body?'POST':'GET',cache:'no-store',headers:body?{'Content-Type':'application/json','X-Finance-Request':'1'}:{},body:body?JSON.stringify(body):undefined})
   const data=await response.json()
   if(!response.ok) {
     if(data.code==='app_locked')window.dispatchEvent(new Event('finance-app-locked'))
@@ -77,8 +77,23 @@ export function AppGate({children}:{children:(controls:LockControls)=>ReactNode}
   async function check() {
     if(pendingLock.current)return
     const version=++statusVersion.current
-    try{const next=await access('status');if(version===statusVersion.current){setStatus(next);setError('')}}
-    catch{if(version===statusVersion.current){setStatus(undefined);setError('Could not check app lock. Retry to continue.')}}
+    // WebKit may invalidate idle loopback connections during suspension.
+    // Only retry the read. Never replay a lock, PIN attempt or financial write.
+    const delays=document.querySelector('meta[name="band4band-ios"]')?[0,200,500,1000,1800]:[0]
+    for(const delay of delays) {
+      if(delay)await new Promise(resolve=>window.setTimeout(resolve,delay))
+      if(version!==statusVersion.current||pendingLock.current)return
+      try {
+        const next=await access('status',undefined,delays.length>1?AbortSignal.timeout(2500):undefined)
+        if(version===statusVersion.current){setStatus(next);setError('')}
+        return
+      } catch {
+        if(version!==statusVersion.current)return
+        setStatus(undefined)
+        setError('')
+      }
+    }
+    setError('Could not check app lock. Retry to continue.')
   }
   async function lock() {
     pendingLock.current=true;hide();setError('');announce('locking')
@@ -103,10 +118,11 @@ export function AppGate({children}:{children:(controls:LockControls)=>ReactNode}
     function restored(event:PageTransitionEvent){if(event.persisted){setStatus(undefined);void check()}}
     window.addEventListener('storage',storage)
     window.addEventListener('finance-app-locked',denied)
+    window.addEventListener('band4band-resumed',visible)
     window.addEventListener('focus',visible)
     document.addEventListener('visibilitychange',visible)
     window.addEventListener('pageshow',restored)
-    return()=>{statusVersion.current++;channel.current?.close();channel.current=null;window.removeEventListener('storage',storage);window.removeEventListener('finance-app-locked',denied);window.removeEventListener('focus',visible);document.removeEventListener('visibilitychange',visible);window.removeEventListener('pageshow',restored)}
+    return()=>{statusVersion.current++;channel.current?.close();channel.current=null;window.removeEventListener('storage',storage);window.removeEventListener('finance-app-locked',denied);window.removeEventListener('band4band-resumed',visible);window.removeEventListener('focus',visible);document.removeEventListener('visibilitychange',visible);window.removeEventListener('pageshow',restored)}
   },[])
   useEffect(()=>{if(status?.locked&&!busy)unlockInput.current?.focus()},[status?.locked,busy])
   async function unlock(event:FormEvent) {
