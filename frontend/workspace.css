@@ -729,3 +729,21 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 @media (max-width: 405px) {
   html:has(meta[name="band4band-ios"]) .app-bar-content:has(.app-lock-settings) .brand strong { display: none; }
 }
+
+.plot { position: relative; }
+.plot > svg { touch-action: pan-y pinch-zoom; cursor: crosshair; }
+.chart-readout {
+  position: absolute; top: 0; right: 0; z-index: 1; pointer-events: none;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  max-width: min(100%, 310px); padding: 9px 12px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--control-line); color: var(--text);
+  box-shadow: 0 4px 14px #0002; font-size: .8rem; font-variant-numeric: tabular-nums;
+}
+.chart-readout[data-low="true"] { top: auto; bottom: 0; }
+.chart-readout strong { margin-left: auto; font-size: .94rem; overflow-wrap: anywhere; }
+.chart-readout small { width: 100%; font-size: .75rem; color: var(--muted); }
+
+.budget-ring circle[role="button"] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.budget-ring circle[role="button"]:focus:not(:focus-visible) { outline: none; }
+.budget-ring circle[aria-pressed="true"] { stroke-width: 29; }
+.budget-ring:has([aria-pressed="true"]) circle[aria-pressed="false"] { opacity: .5; }

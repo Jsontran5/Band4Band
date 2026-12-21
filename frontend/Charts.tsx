@@ -1,3 +1,4 @@
+import {useChartProbe} from './chartProbe'
 import { useEffect, useId, useState } from 'react'
 import { Popover, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
 import { Icon } from './icons'
@@ -59,6 +60,10 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
     })
   }
   if (current.length) segments.push(current)
+  const probe = useChartProbe(segments.flat().map(({x, y, point}) => ({
+    x, y, date: point.date, amount: money(point.value_minor!, currency),
+    detail: estimated ? 'Estimated balance' : point.note,
+  })), 160)
   const missing = points.filter(point => point.value_minor === null).length
   return <div className={'balance-chart' + (estimated ? ' estimated-chart' : '') + (values.length === 1 ? ' single-observation' : '')}>
     <div className="history-legend"><span className={estimated ? 'estimated-line-sample' : 'snapshot-line-sample'} />{estimated ? 'Dashed line · Estimated banking balances' : 'Snapshots · Recorded account balances'}</div>
@@ -73,7 +78,7 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
           {high === low ? <span>{money(high, currency)}</span>
             : [high, Math.round((high + low) / 2), low].map((value, index) => <span key={index}>{money(value, currency)}</span>)}
         </div>
-        <svg className="chart" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label={label + ' from ' + points[0].date + ' to ' + points.at(-1)!.date}>
+        <svg {...probe.handlers} className="chart" viewBox="0 0 600 160" preserveAspectRatio="none" role="group" aria-label={label + ' from ' + points[0].date + ' to ' + points.at(-1)!.date}>
           <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".26" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
           {[18, 80, 142].map(y => <line key={y} x1="12" x2="588" y1={y} y2={y} className="chart-grid" />)}
           {segments.map((segment, index) => {
@@ -83,18 +88,20 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
                 {!estimated && <polygon points={line + ' ' + segment.at(-1)!.x + ',150 ' + segment[0].x + ',150'} fill={'url(#' + gradient + ')'} />}
                 <polyline points={line} className="chart-line" />
               </>}
-              {segment.filter((_, index) => !estimated || index % Math.max(1, Math.ceil(segment.length / 24)) === 0 || index === segment.length - 1).map(({ x, y, point }) => <circle key={point.date} cx={x} cy={y} r={point.note ? 5 : 3.5} data-tracking-change={point.note ? true : undefined} className="chart-point" tabIndex={0}>
+              {segment.filter((_, index) => !estimated || index % Math.max(1, Math.ceil(segment.length / 24)) === 0 || index === segment.length - 1).map(({ x, y, point }) => <circle key={point.date} cx={x} cy={y} r={point.note ? 5 : 3.5} data-tracking-change={point.note ? true : undefined} className="chart-point" {...probe.point(point.date)}>
                 <title>{point.date} · {estimated ? 'Estimated ' : 'Snapshot '}{money(point.value_minor!, currency)}{point.note ? ' · ' + point.note : ''}</title>
               </circle>)}
             </g>
           })}
+          {probe.marker}
         </svg>
+        {probe.readout}
       </div>
       <div className="chart-caption"><span>{points[0].date}</span><span>{estimated ? 'Estimated banking balances' : 'Recorded balances'} · {currency}</span><span>{points.length > 1 && points.at(-1)!.date}</span></div>
     </> : <p className="empty">No complete recorded balances in this period.</p>}
     {missing > 0 && <p className="muted chart-gap-note">Missing or incomplete {estimated ? 'banking coverage' : 'balance dates'} leave gaps for this selection. No values are filled in.</p>}
     {connectSnapshots && <p className="muted chart-gap-note">Lines connect saved snapshots across unrecorded days. Incomplete totals are omitted; no daily balances are filled in.</p>}
-    {history.some(point => point.note) && <p className="muted chart-gap-note">Account additions change the tracked total. Hover an addition point for its saved-balance details.</p>}
+    {history.some(point => point.note) && <p className="muted chart-gap-note">Account additions change the tracked total. Tap an addition point for its saved-balance details.</p>}
   </div>
 }
 

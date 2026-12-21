@@ -179,6 +179,18 @@ function HoverHelp({ page }: { page: Page }) {
       show(e.target, 0)
       focusedAnchor = e.target instanceof HTMLElement && explanation(e.target) ? e.target : null
     }
+    const tap = (e: MouseEvent) => {
+      const target = e.target instanceof Element ? e.target : null
+      const info = target?.closest<HTMLElement>('[data-help],h2')
+      clearTimeout(timer)
+      focusedAnchor = null
+      // Preserve the primary action on buttons, links and disclosure rows.
+      if (!info || target?.closest('button,a,input,select,summary,.page-help') || !explanation(info)) {
+        setAnchor(null)
+        return
+      }
+      setAnchor(previous => previous === info ? null : info)
+    }
     const blur = () => clear()
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && bubble.current) { e.preventDefault(); e.stopPropagation(); clear() } }
     const scrolled = () => {
@@ -192,14 +204,14 @@ function HoverHelp({ page }: { page: Page }) {
     document.addEventListener('focusin', focus)
     document.addEventListener('focusout', blur)
     document.addEventListener('keydown', key, true)
-    document.addEventListener('click', clear)
+    document.addEventListener('click', tap)
     window.addEventListener('scroll', scrolled, true)
     window.addEventListener('resize', scrolled)
     return () => {
       clearTimeout(timer)
       document.removeEventListener('pointerover', over); document.removeEventListener('pointerout', out)
       document.removeEventListener('focusin', focus); document.removeEventListener('focusout', blur)
-      document.removeEventListener('keydown', key, true); document.removeEventListener('click', clear)
+      document.removeEventListener('keydown', key, true); document.removeEventListener('click', tap)
       window.removeEventListener('scroll', scrolled, true); window.removeEventListener('resize', scrolled)
     }
   }, [page])
@@ -235,7 +247,7 @@ export function PageHelp({ page }: { page: Page }) {
     <HoverHelp page={page} />
     {open && <dialog ref={panel} className="page-help" aria-labelledby={title} onKeyDown={trapDialogFocus} onCancel={event => { event.preventDefault(); setOpen(false) }}>
       <div className="dialog-heading"><h2 id={title}>Help with {page}</h2><button type="button" className="icon" aria-label="Close help" onClick={() => setOpen(false)}>×</button></div>
-      <p className="muted">Hover over a control or focus it with Tab for a quick explanation. On a phone, use this guide. Help never runs an action or contacts your bank.</p>
+      <p className="muted">Hover over a control or focus it with Tab for a quick explanation. On a phone, tap info labels for details or use this guide. Help never runs an action or contacts your bank.</p>
       <dl className="help-topics">{guides[page].map(([label, text]) => <div key={label}><dt>{label}</dt><dd>{text}</dd></div>)}</dl>
       <details><summary>Workspaces and saved data</summary><p>{controlHelp.Workspace}</p><p>Production mode backs up if overdue, syncs existing banks and saves a snapshot once per backend launch, unless APP_STARTUP_ENABLED is false. Startup results show progress and failures. A browser refresh does not sync banks. Development workspaces sync on demand.</p></details>
       <button type="button" className="secondary" onClick={() => setOpen(false)}>Done</button>

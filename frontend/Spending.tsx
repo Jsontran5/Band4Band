@@ -1,3 +1,4 @@
+import {useChartProbe} from './chartProbe'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { ViewSelector } from './ViewSelector'
 import { MonthPicker, previousMonth } from './MonthPicker'
@@ -63,7 +64,7 @@ export function SpendingCalendar({ report, money, drill, changeMonth }: { report
 
 function SpendingTrend({ report, money }: { report: SpendingReport; money: Money }) {
   const gradient = useId().replaceAll(':', '')
-  const current = report.daily.filter(day => day.cumulative_minor !== null).map(day => ({ day: day.day, value: day.cumulative_minor! }))
+  const current = report.daily.filter(day => day.cumulative_minor !== null).map(day => ({ day: day.day, date: day.date, value: day.cumulative_minor! }))
   const previous = report.comparison_daily.map(day => ({ day: day.day, value: day.cumulative_minor }))
   const values = [...current, ...previous].map(point => point.value)
   const high = Math.max(0, ...values), low = Math.min(0, ...values), span = high - low || 1
@@ -72,20 +73,25 @@ function SpendingTrend({ report, money }: { report: SpendingReport; money: Money
   const axisLabel = (day:number) => report.is_range ? (report.daily[day-1] ? reportDateLabel(report.daily[day-1].date) : '') : 'Day '+day
   const x = (day: number) => 14 + (day - 1) / Math.max(1, last - 1) * 572
   const y = (value: number) => 175 - (value - low) / span * 150
-  const line = (points: typeof current) => points.map(point => `${x(point.day)},${y(point.value)}`).join(' ')
+  const probe = useChartProbe(current.map(point => ({
+    x: x(point.day), y: y(point.value), date: point.date, amount: money(point.value),
+    detail: report.point_interval === 'month' ? 'Month-end total' : 'Cumulative total',
+  })), 200)
+  const line = (points: {day:number; value:number}[]) => points.map(point => `${x(point.day)},${y(point.value)}`).join(' ')
   return <div className="spending-trend">
     {report.eligible_ids.length || previous.length ? <>
       <div className="plot"><div className="chart-axis"><span>{money(high)}</span><span>{money(Math.round((high + low) / 2))}</span><span>{money(low)}</span></div>
-        <svg viewBox="0 0 600 200" className="spending-svg" preserveAspectRatio="none" role="img" aria-label={'Cumulative '+(report.status==='posted'?'posted ':'estimated ')+ reportLabel(report).toLowerCase() + (report.is_range?' over the selected date range':' by day of month')+'; dashed line is the previous period'}>
+        <svg {...probe.handlers} viewBox="0 0 600 200" className="spending-svg" preserveAspectRatio="none" role="group" aria-label={'Cumulative '+(report.status==='posted'?'posted ':'estimated ')+ reportLabel(report).toLowerCase() + (report.is_range?' over the selected date range':' by day of month')+'; dashed line is the previous period'}>
           <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".22" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
           {[25, 100, 175].map(value => <line key={value} x1="14" x2="586" y1={value} y2={value} className="chart-grid" />)}
           {previous.length > 0 && <polyline points={line(previous)} className="comparison-line" />}
           {current.length > 0 && <>
             <polygon points={`${x(1)},${y(0)} ${line(current)} ${x(current.at(-1)!.day)},${y(0)}`} fill={'url(#' + gradient + ')'} />
             <polyline points={line(current)} className="chart-line" />
-            {current.map(point => <circle key={point.day} cx={x(point.day)} cy={y(point.value)} r="3" className="chart-point" tabIndex={0}><title>{axisLabel(point.day)}{report.point_interval==='month'?' · month-end total':''}: {money(point.value)}</title></circle>)}
+            {current.map(point => <circle key={point.day} cx={x(point.day)} cy={y(point.value)} r="3" className="chart-point" {...probe.point(point.date)}><title>{axisLabel(point.day)}{report.point_interval==='month'?' · month-end total':''}: {money(point.value)}</title></circle>)}
           </>}
-        </svg></div>
+          {probe.marker}
+        </svg>{probe.readout}</div>
       <div className="trend-axis"><span>{axisLabel(1)}</span><span>{axisLabel(Math.max(1,Math.round(last/2)))}</span><span>{axisLabel(last)}</span></div>
       <div className="trend-legend"><span>● {rangeLabel}</span>{previous.length > 0 && <span>┄ {report.is_range?'Previous period':monthLabel(report.comparison_month!)}</span>}</div>
     </> : <p className="empty">No eligible {reportLabel(report).toLowerCase()} in this period. Try another month or clear filters.</p>}
