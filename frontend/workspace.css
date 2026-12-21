@@ -710,3 +710,22 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
  .app-lock-notice { bottom:90px; right:16px; }
 }
 @media(max-width:380px) { .app-bar-content:has(.app-lock-actions) .brand strong { display:none; } .app-lock-card { padding:26px 22px; } }
+
+/* Give WebKit a definite track width when sizing the phone header's auto column. */
+@media (max-width: 850px) {
+  html:has(meta[name="band4band-ios"]) .app-bar {
+    .theme-toggle {
+      display: grid;
+      grid-template-columns: 16px 34px;
+      gap: 8px;
+      width: 66px;
+      min-height: 44px;
+      padding: 0 4px;
+    }
+    .switch-track { width: 34px; margin: 0; }
+    .app-lock-button, .app-lock-settings { min-width: 44px; min-height: 44px; }
+  }
+}
+@media (max-width: 405px) {
+  html:has(meta[name="band4band-ios"]) .app-bar-content:has(.app-lock-settings) .brand strong { display: none; }
+}
