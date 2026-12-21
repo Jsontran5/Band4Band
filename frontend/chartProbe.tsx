@@ -1,5 +1,5 @@
 import { reportDateLabel } from './reportDates'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 
 type Sample = { x: number; y: number; date: string; amount: string; detail?: string }
 
@@ -8,6 +8,38 @@ export function useChartProbe(samples: Sample[], height: number) {
   const svg = useRef<SVGSVGElement>(null)
   const [selection, select] = useState<Sample>()
   const selected = selection && samples.find(s => s.date === selection.date && s.amount === selection.amount)
+  const readout = useRef<HTMLOutputElement>(null)
+  const x = selected?.x
+  const y = selected?.y
+  useLayoutEffect(() => {
+    const chart = svg.current
+    const bubble = readout.current
+    const plot = chart?.parentElement
+    if (!chart || !bubble || !plot || x === undefined || y === undefined) return
+
+    const position = () => {
+      // The plot includes a variable-width currency axis. Map the SVG point
+      // into the plot before clamping the bubble to its outer edges.
+      const bounds = plot.getBoundingClientRect()
+      const drawing = chart.getBoundingClientRect()
+      const size = bubble.getBoundingClientRect()
+      const cx = drawing.left - bounds.left + drawing.width * x / 600
+      const cy = drawing.top - bounds.top + drawing.height * y / height
+      const left = Math.max(0, Math.min(cx - size.width / 2, bounds.width - size.width))
+      const below = cy < size.height + 15 && cy < bounds.height / 2
+      bubble.style.left = left + 'px'
+      bubble.style.top = (below ? cy + 15 : cy - 15 - size.height) + 'px'
+      const tip = cx - left
+      bubble.style.setProperty('--tip', tip + 'px')
+      bubble.style.setProperty('--corner', Math.max(0, Math.min(12, size.width - tip - 6)) + 'px')
+      bubble.dataset.below = String(below)
+    }
+    position()
+    const observer = new ResizeObserver(position)
+    for (const element of [chart, plot, bubble]) observer.observe(element)
+    return () => observer.disconnect()
+  }, [x, y, height])
+
   const active = !!selected
   useEffect(() => {
     if (!active) return
@@ -59,7 +91,7 @@ export function useChartProbe(samples: Sample[], height: number) {
       <line x1={selected.x} x2={selected.x} y1={selected.y} y2={selected.y + 0.01}
         stroke="currentColor" strokeLinecap="round" strokeWidth="10" vectorEffect="non-scaling-stroke" />
     </g>,
-    readout: selected && <output className="chart-readout" data-low={selected.y < height / 2}>
+    readout: selected && <output ref={readout} className="chart-readout">
       <span>{reportDateLabel(selected.date)}</span><strong>{selected.amount}</strong>
       {selected.detail && <small>{selected.detail}</small>}
     </output>,

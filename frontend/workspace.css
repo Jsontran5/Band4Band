@@ -706,6 +706,7 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
  .app-bar .sidebar-footer { display:flex; align-items:center; gap:6px; }
  .app-lock-actions { margin:0; gap:3px; }
  .app-lock-button,.app-lock-settings { padding:6px; min-width:32px; min-height:34px; }
+ .app-lock-button { justify-content:center; }
  .app-lock-button >span { display:none; }
  .app-lock-notice { bottom:90px; right:16px; }
 }
@@ -733,13 +734,20 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 .plot { position: relative; }
 .plot > svg { touch-action: pan-y pinch-zoom; cursor: crosshair; }
 .chart-readout {
-  position: absolute; top: 0; right: 0; z-index: 1; pointer-events: none;
+  position: absolute; width: max-content; z-index: 1; pointer-events: none;
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
   max-width: min(100%, 310px); padding: 9px 12px; border-radius: 12px;
   background: var(--surface); border: 1px solid var(--control-line); color: var(--text);
   box-shadow: 0 4px 14px #0002; font-size: .8rem; font-variant-numeric: tabular-nums;
 }
-.chart-readout[data-low="true"] { top: auto; bottom: 0; }
+.chart-readout[data-below="true"] { border-top-right-radius: var(--corner); }
+.chart-readout[data-below="false"] { border-bottom-right-radius: var(--corner); }
+.chart-readout::after {
+  content: ""; position: absolute; left: calc(var(--tip) - 1px); top: 100%;
+  width: 8px; height: 8px; background: inherit; border: solid var(--control-line);
+  border-width: 0 1px 1px 0; transform: translate(-50%, -45%) rotate(45deg);
+}
+.chart-readout[data-below="true"]::after { top: 0; transform: translate(-50%, -55%) rotate(225deg); }
 .chart-readout strong { margin-left: auto; font-size: .94rem; overflow-wrap: anywhere; }
 .chart-readout small { width: 100%; font-size: .75rem; color: var(--muted); }
 

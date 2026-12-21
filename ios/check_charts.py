@@ -16,6 +16,25 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         p.on('pageerror',lambda e:print('ERROR',e))
         p.set_default_timeout(4000)
         p.goto(url+'#preview='+s.config.app.state.preview.token)
+        lock = p.locator('.app-lock-button')
+        lock.wait_for()
+        assert lock.evaluate("""button => {
+            const a = button.getBoundingClientRect(), b = button.querySelector('svg').getBoundingClientRect()
+            return Math.abs(a.left+a.right-b.left-b.right)<2 && Math.abs(a.top+a.bottom-b.top-b.bottom)<2
+        }""")
+
+        def check_alignment():
+            assert p.locator('.chart-readout').evaluate("""bubble => {
+                const plot = bubble.parentElement
+                const frame = plot.getBoundingClientRect()
+                const marker = plot.querySelector('line[stroke-linecap="round"]').getBoundingClientRect()
+                const card = bubble.getBoundingClientRect()
+                const left = Math.max(frame.left, Math.min(marker.left - card.width/2, frame.right-card.width))
+                const tip = parseFloat(bubble.style.getPropertyValue('--tip'))
+                return Math.abs(left-card.left)<1 && Math.abs(card.left+tip-marker.left)<1 &&
+                    (card.bottom<marker.top || card.top>marker.bottom)
+            }""")
+
         for sel,name in [('.chart','worth'),('.spending-svg','spend')]:
             if name=='spend':p.locator('.mobile-navigation').get_by_text('Spending',exact=True).tap()
             chart=p.locator('svg'+sel).first
@@ -26,9 +45,11 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
             p.touchscreen.tap(box['x']+9,box['y']+60)
             first = p.locator('.chart-readout').inner_text()
             assert '$' in first
+            check_alignment()
             p.touchscreen.tap(box['x']+box['width']-5,box['y']+70)
             last = p.locator('.chart-readout').inner_text()
             assert last != first
+            check_alignment()
             session=p.context.new_cdp_session(p)
             for i in range(7):
                 session.send('Input.dispatchTouchEvent',{'type':'touchStart' if i==0 else 'touchMove','touchPoints':[{'x':box['x']+box['width']*(.9-i*.14),'y':box['y']+60}]})
