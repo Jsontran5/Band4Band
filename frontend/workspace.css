@@ -747,3 +747,9 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 .budget-ring circle[role="button"]:focus:not(:focus-visible) { outline: none; }
 .budget-ring circle[aria-pressed="true"] { stroke-width: 29; }
 .budget-ring:has([aria-pressed="true"]) circle[aria-pressed="false"] { opacity: .5; }
+
+/* Allow delegated click events on non-button info labels in iOS WebKit. */
+[data-help]:not(button) { cursor: help; }
+@media (pointer: coarse) {
+  [data-help]:not(button), h2 { cursor: pointer; }
+}
