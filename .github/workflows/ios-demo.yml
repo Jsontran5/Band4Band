@@ -58,7 +58,16 @@ jobs:
           bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
           SIMCTL_CHILD_BRIEFCASE_CONSOLE_OUTPUT=1 SIMCTL_CHILD_B4B_SMOKE=1 xcrun simctl launch --stdout="$PWD/demo.log" --stderr="$PWD/errors.log" "$device" "$bundle"
           for attempt in {1..60}; do
-            if grep -q B4B_RENDER_OK demo.log; then xcrun simctl io "$device" screenshot dashboard.png; exit 0; fi
+            if grep -q B4B_RENDER_OK demo.log; then break; fi
+            if grep -q Traceback errors.log; then cat errors.log; exit 1; fi
+            sleep 2
+          done
+          grep -q B4B_RENDER_OK demo.log || { cat demo.log errors.log; exit 1; }
+          xcrun simctl launch "$device" com.apple.Preferences
+          sleep 7
+          xcrun simctl launch "$device" "$bundle"
+          for attempt in {1..25}; do
+            if grep -q B4B_RESUME_OK demo.log; then xcrun simctl io "$device" screenshot dashboard.png; exit 0; fi
             if grep -q Traceback errors.log; then sleep 1; break; fi
             sleep 2
           done

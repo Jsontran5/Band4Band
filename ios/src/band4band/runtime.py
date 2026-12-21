@@ -26,6 +26,8 @@ def start(data_dir: Path):
     sys.modules["uvicorn"] = importlib.util.module_from_spec(spec)
     from uvicorn.config import Config
     sys.modules["uvicorn"].Config = Config
+    from .preview import install
+    install(app)
     return serve(app)
 
 
@@ -34,7 +36,10 @@ def serve(app):
     from uvicorn.server import Server
 
     listener = socket.socket()
-    listener.bind(("127.0.0.1", 0))
+    if sys.platform == "ios":
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    from .preview import PORT
+    listener.bind(("127.0.0.1", PORT if sys.platform == "ios" else 0))
     port = listener.getsockname()[1]
     server = Server(Config(app, host="127.0.0.1", port=port, loop="asyncio",
                            http="h11", ws="none", proxy_headers=False,

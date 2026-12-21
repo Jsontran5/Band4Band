@@ -22,13 +22,13 @@ class Band4Band(toga.App):
             self.url = url
             self.recovering = False
             self.main_window.on_gain_focus = self.resume
-            browser.url = url
+            browser.url = url + "#preview=" + self.server.config.app.state.preview.token
             if os.getenv("B4B_SMOKE"):
                 for _ in range(120):
                     await asyncio.sleep(0.5)
                     if await browser.evaluate_javascript(
-                        "Boolean(document.querySelector('#root')?.innerText.includes('Net worth')"
-                        " || document.querySelector('#root')?.innerText.includes('Net Worth'))"
+                        "Boolean(document.querySelector('#net-worth-title') && "
+                        "document.querySelector('.workspace-info')?.textContent.includes('Start USB live reload'))"
                     ):
                         print("B4B_RENDER_OK", flush=True)
                         return
@@ -42,16 +42,23 @@ class Band4Band(toga.App):
             return
         self.recovering = True
         try:
-            original = self.url
+            original = self.server
             self.url, self.server, self.thread = await asyncio.to_thread(
                 recover, self.url, self.server, self.thread
             )
-            if self.url != original:
-                self.browser.url = self.url
+            if self.server is not original:
+                self.browser.url = self.url + "#preview=" + self.server.config.app.state.preview.token
             else:
                 await self.browser.evaluate_javascript(
                     "window.dispatchEvent(new Event('band4band-resumed'))"
                 )
+            if os.getenv("B4B_SMOKE"):
+                await asyncio.sleep(2)
+                if await self.browser.evaluate_javascript(
+                    "Boolean(document.querySelector('#net-worth-title') && "
+                    "!document.querySelector('.app-lock-screen'))"
+                ):
+                    print("B4B_RESUME_OK", flush=True)
         except Exception:
             traceback.print_exc()
         finally:

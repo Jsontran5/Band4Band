@@ -16,11 +16,7 @@ for name in files:
     shutil.copyfile(root / name, stage / name)
 (stage / "finance/__init__.py").touch()
 (stage / "dist/assets").mkdir(parents=True)
-html = (root / "dist/index.html").read_text(encoding="utf-8")
-(stage / "dist/index.html").write_text(
-    html.replace("<head>", '<head><meta name="band4band-ios" content="demo">'),
-    encoding="utf-8",
-)
+shutil.copyfile(root / "dist/index.html", stage / "dist/index.html")
 for asset in (root / "dist/assets").iterdir():
     if asset.suffix in {".js", ".css", ".woff2"}:
         shutil.copyfile(asset, stage / "dist/assets" / asset.name)
