@@ -26,10 +26,14 @@ with TemporaryDirectory(dir=ios.parent) as tmp, sync_playwright() as pw:
     page.on("pageerror", lambda error: print("Browser error", error))
     page.set_default_timeout(10000)
     dist = root / "dist"
-    dist.mkdir(exist_ok=True)
-    index = dist / "index.html"
-    index.write_text("desktop sentinel")
-    original = set(dist.rglob("*"))
+    shutil.copytree(ios.parent / "dist", dist)
+
+    def snapshot():
+        return {path: (path.stat().st_mtime_ns, path.read_bytes())
+                for path in dist.rglob("*") if path.is_file()}
+
+    original = snapshot()
+    assert any(path.suffix == ".js" and content for path, (_, content) in original.items())
 
     def deliver(code, data):
         return live.send(socket.create_connection(("127.0.0.1", port)), data, code)
@@ -73,7 +77,11 @@ with TemporaryDirectory(dir=ios.parent) as tmp, sync_playwright() as pw:
     try:
         with live.watch_preview(root) as watch:
             verify_preview(watch)
-        assert index.read_text() == "desktop sentinel" and set(dist.rglob("*")) == original
+        assert snapshot() == original
+        # Reproduce an abrupt stop just after Rollup emits the preview.
+        with live.watch_preview(root) as watch:
+            build(watch)
+        assert snapshot() == original
         print("Preview pairing, validation, automatic rebuild, reload, rollback and dist isolation passed")
     finally:
         browser.close()
