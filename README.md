@@ -106,6 +106,17 @@ The same commands work in reverse using the appropriate Python executable. Impor
 
 ## Development
 
+Use one checkout of `main` for Windows, macOS and iPhone. Shared screens live in
+`frontend/` and shared financial logic in `finance/`. Keep Windows launch and
+protocol integration, macOS launch and Keychain integration, and the iOS shell
+platform-specific. Each installation owns its data. The iPhone build is a demo
+with bank access disabled.
+
+Run [the cross-platform checks](ios/README.md#verification) for shared changes.
+The manual **Platform checks and iOS demo** workflow runs Windows and macOS
+checks on a public repository. Select **package_ios** to also build the demo
+and exercise the simulator after the checks pass. Ordinary pushes start no IPA build.
+
 For advanced developer Sandbox testing, remove `APP_MODE` and set `APP_ENV=development` to expose separate Manual, Sandbox preview, and Live workspaces. Sandbox credentials in `.env.example` are for testing; changing the app mode does not enable real-bank connections automatically.
 
 Rebuild the frontend after source changes:

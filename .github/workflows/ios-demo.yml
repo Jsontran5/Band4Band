@@ -1,13 +1,48 @@
-name: iOS demo
+name: Platform checks and iOS demo
 on:
-  push:
-    branches: [codex/ios-prototype]
-    paths: ['ios/**', '.github/workflows/ios-demo.yml']
+  workflow_dispatch:
+    inputs:
+      package_ios:
+        description: Build the unsigned demo IPA and run the iPhone simulator after checks
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
-  build:
+  regression:
     if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements-dev.txt playwright
+      - run: python -m playwright install webkit
+      - run: npm ci
+      - run: npm run build
+      - run: python -m unittest discover -s tests
+      - run: python -I tests/check_platforms.py
+      - run: python ios/stage.py
+      - run: python -I ios/smoke.py
+      - run: python -I tests/check_platforms.py --ios
+      - if: runner.os == 'Windows'
+        run: python ios/check_charts.py
+      - if: runner.os == 'Windows'
+        run: python ios/check_preview.py
+  build:
+    needs: regression
+    if: github.event.repository.private == false && inputs.package_ios
     runs-on: macos-26
     timeout-minutes: 25
     steps:
