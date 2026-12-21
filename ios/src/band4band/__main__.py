@@ -9,7 +9,8 @@ from band4band.runtime import recover, start
 
 class Band4Band(toga.App):
     def startup(self):
-        self.main_window = toga.MainWindow(title=self.formal_name)
+        # A plain iOS Window uses the status-bar-safe root without a navigation bar.
+        self.main_window = toga.Window(title=self.formal_name)
         self.main_window.content = toga.Label("Opening Band4Band demo…")
         self.main_window.show()
 
