@@ -1,4 +1,5 @@
 """Send Vite builds through Apple Mobile Device Service. No LAN server."""
+from contextlib import contextmanager
 from http.client import HTTPConnection
 import json
 from pathlib import Path
@@ -7,6 +8,7 @@ import socket
 import struct
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 IOS = Path(__file__).resolve().parent
 PORT = 38474
@@ -65,8 +67,7 @@ def main():
     code = input("On the phone expand Demo data, start USB live reload and enter its 8 digits here: ").strip()
     if not (code.isascii() and code.isdigit() and len(code) == 8):
         raise SystemExit("Expected eight digits.")
-    process = subprocess.Popen(["node", str(IOS / "watch.mjs"), str(root)], stdout=subprocess.PIPE)
-    try:
+    with watch_preview(root) as process:
         for line in process.stdout:
             if not line.startswith(b"{"):
                 continue
@@ -79,9 +80,19 @@ def main():
                     print(exc)
                     code = input("Press Enter to retry, or enter the new pairing code: ").strip() or code
         raise SystemExit("Watcher exited. Check the Vite output above.")
-    finally:
-        process.terminate()
-        process.wait()
+
+
+@contextmanager
+def watch_preview(root):
+    # Rollup watch can write even with Vite write=False. Never target the app's dist.
+    with TemporaryDirectory(prefix="band4band-preview-") as output:
+        command = ["node", str(IOS / "watch.mjs"), str(root), output]
+        process = subprocess.Popen(command, stdout=subprocess.PIPE)
+        try:
+            yield process
+        finally:
+            process.terminate()
+            process.wait()
 
 
 if __name__ == "__main__":

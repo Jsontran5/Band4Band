@@ -7,6 +7,7 @@ await build({
   root, configFile: false, envFile: false, publicDir: false,
   logLevel: 'warn',
   build: {
+    outDir: path.resolve(process.argv[3]), emptyOutDir: false,
     write: false, watch: {buildDelay: 150},
     chunkSizeWarningLimit: 1000,
     rollupOptions: {onwarn(warning, warn) {

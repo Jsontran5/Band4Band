@@ -2,7 +2,6 @@
 from pathlib import Path
 import shutil
 import socket
-import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
@@ -26,25 +25,29 @@ with TemporaryDirectory(dir=ios.parent) as tmp, sync_playwright() as pw:
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.on("pageerror", lambda error: print("Browser error", error))
     page.set_default_timeout(10000)
-    watch = subprocess.Popen(["node", str(ios / "watch.mjs"), str(root)], stdout=subprocess.PIPE)
+    dist = root / "dist"
+    dist.mkdir(exist_ok=True)
+    index = dist / "index.html"
+    index.write_text("desktop sentinel")
+    original = set(dist.rglob("*"))
 
     def deliver(code, data):
         return live.send(socket.create_connection(("127.0.0.1", port)), data, code)
 
-    def build():
+    def build(watch):
         for line in watch.stdout:
             if line.startswith(b"{"):
                 return line
         raise RuntimeError("Build failed")
 
-    try:
+    def verify_preview(watch):
         page.goto(url + "#preview=" + preview.token)
         page.locator(".workspace-info summary").click()
         page.get_by_text("Start USB live reload").click()
         page.get_by_text("Stop live reload").wait_for()
         code = preview.code
 
-        data = build()
+        data = build(watch)
         for wrong, body, status in [("invalid", b"{}", "403"), (code, b'{"index.html":"","../bad":""}', "400")]:
             try:
                 deliver(wrong, body)
@@ -58,7 +61,7 @@ with TemporaryDirectory(dir=ios.parent) as tmp, sync_playwright() as pw:
         with (root / "frontend/main.tsx").open("a") as f:
             f.write("\ndocument.documentElement.style.setProperty('--preview-test','1')\n")
         with page.expect_event("load"):
-            assert deliver(code, build()) == 2
+            assert deliver(code, build(watch)) == 2
         page.wait_for_function("document.documentElement.style.getPropertyValue('--preview-test') === '1'")
         page.locator(".workspace-info summary").click()
         with page.expect_event("load"):
@@ -66,10 +69,13 @@ with TemporaryDirectory(dir=ios.parent) as tmp, sync_playwright() as pw:
         page.locator(".workspace-info summary").wait_for()
         assert not page.evaluate("document.documentElement.style.getPropertyValue('--preview-test')")
         assert not preview.files and not preview.code
-        print("Preview pairing, validation, automatic rebuild, browser reload and rollback passed")
+
+    try:
+        with live.watch_preview(root) as watch:
+            verify_preview(watch)
+        assert index.read_text() == "desktop sentinel" and set(dist.rglob("*")) == original
+        print("Preview pairing, validation, automatic rebuild, reload, rollback and dist isolation passed")
     finally:
-        watch.terminate()
-        watch.wait()
         browser.close()
         server.should_exit = True
         thread.join(timeout=10)
