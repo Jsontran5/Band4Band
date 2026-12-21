@@ -22,6 +22,26 @@ def accounts(route):
     route.fulfill(response=response, json=data)
 
 
+def check_width(page, width, state):
+    # Portaled pickers can be visible before WebKit finishes positioning them.
+    layout = page.evaluate("""async () => {
+        await document.fonts.ready
+        const root = document.documentElement
+        const deadline = performance.now() + 2000
+        let stable = 0
+        do {
+            await new Promise(requestAnimationFrame)
+            stable = root.scrollWidth <= innerWidth ? stable + 1 : 0
+            if (stable >= 3) return null
+        } while (performance.now() < deadline)
+        const outside = [...document.querySelectorAll('body *')]
+            .filter(el => el.getBoundingClientRect().right > innerWidth)
+            .slice(0, 10).map(el => [el.tagName, el.getAttribute('class'), el.getBoundingClientRect().right])
+        return {theme: root.dataset.theme, innerWidth, scrollWidth: root.scrollWidth, outside}
+    }""")
+    assert layout is None, (width, state, layout)
+
+
 def check(page, url, mobile, width, output):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -76,7 +96,7 @@ def check(page, url, mobile, width, output):
             elif details.evaluate("e => e.open") != (state == "expanded"):
                 details.locator("summary").click()
             expect(page.get_by_text("Start USB live reload")).to_have_count(int(mobile))
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            check_width(page, width, state)
             if output:
                 page.wait_for_timeout(350)
                 page.screenshot(path=output / f"{width}-{theme}-{state}.png")

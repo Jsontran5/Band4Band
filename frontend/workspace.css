@@ -714,7 +714,7 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 
 /* Give WebKit a definite track width when sizing the phone header's auto column. */
 @media (max-width: 850px) {
-  html:has(meta[name="band4band-ios"]) .app-bar {
+  .app-bar {
     .theme-toggle {
       display: grid;
       grid-template-columns: 16px 34px;
@@ -724,6 +724,8 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
       padding: 0 4px;
     }
     .switch-track { width: 34px; margin: 0; }
+  }
+  html:has(meta[name="band4band-ios"]) .app-bar {
     .app-lock-button, .app-lock-settings { min-width: 44px; min-height: 44px; }
   }
 }
