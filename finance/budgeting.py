@@ -293,6 +293,9 @@ class Settings(BaseModel):
     method:Literal['categories','zero','ratio','custom']
     ratios:list[int]=Field(default=[50,30,20],min_length=3,max_length=3)
 
+class MonthlyTarget(BaseModel):
+    target_minor:int=Field(strict=True,ge=0,le=1_000_000_000_000)
+
 class CategoryEdit(BaseModel):
     group:str=Field(min_length=1,max_length=80)
     bucket:Literal['needs','wants','savings']='needs'
@@ -381,6 +384,22 @@ def budget_router(path, *, sandbox=False, initialize=lambda:None, source_databas
             saved={**data['settings'],'method':item.method,'ratios':[50,30,20] if item.method=='ratio' else item.ratios}
             db.execute('INSERT INTO budget_settings VALUES (1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',(json.dumps(saved),))
         return {'saved':True}
+    @router.put('/categories/{identifier}/monthly-target')
+    def monthly_target(identifier:int,item:MonthlyTarget):
+        prepare()
+        with connect(path,write=True) as db:
+            table='preview_categories' if sandbox else 'categories'
+            if not db.execute(f"SELECT 1 FROM {table} WHERE id=? AND kind='expense'",(identifier,)).fetchone():
+                raise HTTPException(404,'Category not found.')
+            # Only change the amount. Preserve grouping and never overwrite a savings goal.
+            updated=db.execute("""INSERT INTO budget_categories(category_id,group_name,bucket,target_minor)
+                VALUES (?,'Everyday spending','needs',?)
+                ON CONFLICT(category_id) DO UPDATE SET target_minor=excluded.target_minor
+                WHERE budget_categories.target_type='monthly'""",(identifier,item.target_minor))
+            if not updated.rowcount:
+                raise HTTPException(409,'This category now uses a different goal. Review it in Budgets.')
+        return {'saved':True}
+
     @router.put('/categories/{identifier}')
     def category(identifier:int,item:CategoryEdit):
         prepare()
@@ -527,10 +546,11 @@ def overview_budgets(db,sandbox,month,budgets):
                 prior=db.execute(f'SELECT limit_minor FROM {table} WHERE category_id=? AND month<? ORDER BY month DESC LIMIT 1',(row['id'],month)).fetchone()
                 if prior:row['limit_minor']=prior[0]
         return budgets,settings['method']
-    data=projection(db,sandbox,month);lookup={c['id']:c for c in data['categories']}
+    # Compare full-month posted activity with recurring targets, independent of funding.
+    targets={r[0]:(r[1],r[2]) for r in db.execute('SELECT category_id,target_type,target_minor FROM budget_categories')}
     result=[]
     for row in budgets:
-        c=lookup[row['id']]
-        if c['assigned_minor'] or c['available_minor'] or c['activity_minor']:
-            result.append({**row,'limit_minor':max(0,c['available_minor']-c['activity_minor']),'actual_minor':-c['activity_minor']})
+        kind,target=targets.get(row['id'],('monthly',0))
+        if kind=='monthly' and not row.get('archived') and (target or row['actual_minor']):
+            result.append({**row,'target_minor':target or None})
     return result,settings['method']

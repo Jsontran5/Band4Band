@@ -31,6 +31,27 @@ class BudgetTests(TestCase):
     def tx(self,kind,amount,account=None,**extra):
         r=self.client.post('/api/transactions',json={'account_id':account or self.cash,'kind':kind,'amount_minor':amount,'date':self.day,'merchant':'Synthetic '+kind,'category_id':self.category if kind in {'expense','refund'} else None,**extra});self.assertEqual(r.status_code,201,r.text);return r.json()['id']
     def row(self):return next(c for c in self.get()['categories'] if c['id']==self.category)
+    def test_overview_targets_are_independent_of_funding(self):
+        self.tx('expense',12345)
+        self.setup()
+        path=f'/api/plan/categories/{self.category}'
+        def overview_row():
+            rows=self.client.get('/api/overview',params={'month':self.month}).json()['budgets']
+            return next(r for r in rows if r['id']==self.category)
+        self.assertIsNone(overview_row()['target_minor'])
+        meta={'group':'Weekend','bucket':'wants','repeat_monthly':True}
+        self.assertTrue(self.client.put(path,json=meta).is_success)
+        for target in (12000,14000,0):
+            self.assertTrue(self.client.put(path+'/monthly-target',json={'target_minor':target}).is_success)
+            row=overview_row()
+            self.assertEqual((row['target_minor'],row['actual_minor']),(target or None,12345))
+            plan=self.row()
+            self.assertEqual(plan['assigned_minor'],0)
+            self.assertEqual({k:plan[k] for k in meta},meta)
+        self.assertTrue(self.client.put(path,json={**meta,'target_type':'contribution','target_minor':500}).is_success)
+        self.assertEqual(self.client.put(path+'/monthly-target',json={'target_minor':0}).status_code,409)
+        self.assertEqual(self.row()['target_minor'],500)
+
     def test_monthly_overview_without_funding_setup_and_fixed_ratio(self):
         self.tx('income',200000)
         self.tx('expense',30000,self.card)

@@ -43,7 +43,7 @@ type Category = { id: number; name: string; kind: 'expense' | 'income'; archived
 type Entry = { id: number; account_id: number; destination_id: number | null; category_id: number | null; amount_minor: number; kind: Kind; merchant: string; notes: string; date: string; transfer_pair_id?: number | null; transfer_kind?: string | null; transfer_other_account?: string | null; transfer_role?: 'incoming' | 'outgoing' | null }
 export type Transaction = Entry & { flow?: Flow; currency: string; account_name: string; category_name: string | null; destination_name: string | null; pending?: number; needs_review?: number; source_merchant?: string; manual_source?: number; manual_transaction_id?: number | null }
 type Template = Omit<Entry, 'date' | 'destination_id'> & { name: string }
-type Budget = Category & { limit_minor: number | null; actual_minor: number; previous_actual_minor: number }
+type Budget = Category & { limit_minor: number | null; target_minor?: number | null; actual_minor: number; previous_actual_minor: number }
 type Point = HistoryPoint
 type Overview = {
   budget_buckets?: Record<number,string>
@@ -235,15 +235,18 @@ function TransactionList({ transactions, edit, empty = 'No transactions match th
 }
 
 function BudgetRows({ budgets, edit, filter, compare = false }: { budgets: Budget[]; edit: (budget: Budget) => void; filter: (id: number) => void; compare?: boolean }) {
-  if (!budgets.length) return <p className="empty">Set a category limit to see your progress here.</p>
+  if (!budgets.length) return <p className="empty">Set up your categories in Budgets to track monthly progress.</p>
   return <div className="budget-list">{budgets.map(budget => {
-    const remaining = budget.limit_minor === null ? null : budget.limit_minor - budget.actual_minor
-    const limit = budget.limit_minor ?? 0
+    const monthly = budget.target_minor !== undefined
+    const amount = monthly ? budget.target_minor : budget.limit_minor
+    const remaining = amount == null ? null : amount - budget.actual_minor
+    const limit = amount ?? 0
     const percent = limit > 0 ? budget.actual_minor / limit : budget.actual_minor > 0 ? 1 : 0
     return <div className="budget-row" key={budget.id}>
-      <div><button className="text-button" onClick={() => filter(budget.id)}>{budget.name}</button><button className="secondary small" onClick={() => edit(budget)}>{remaining === null ? 'Set limit' : 'Edit limit'}</button></div>
+      <div><button className="text-button" onClick={() => filter(budget.id)}>{budget.name}</button><button className="secondary small" onClick={() => edit(budget)}>{remaining === null ? 'Set' : 'Edit'} {monthly ? 'target' : 'limit'}</button></div>
       {remaining !== null && <FinanceMeter label={budget.name + ' budget used'} max={1} value={Math.max(0, Math.min(1, percent))} over={remaining < 0} />}
-      <small>{money(budget.actual_minor)} spent{remaining !== null && (' · ' + money(Math.abs(remaining)) + (remaining < 0 ? ' over' : ' remaining'))}{compare && ' · ' + money(budget.previous_actual_minor) + ' prior month'}</small>
+      <small>{money(budget.actual_minor)} spent{remaining === null ? ' · No target set' :
+        ' of ' + money(limit) + ' · ' + money(Math.abs(remaining)) + (remaining < 0 ? ' over' : ' remaining')}{compare && ' · ' + money(budget.previous_actual_minor) + ' prior month'}</small>
     </div>
   })}</div>
 }
@@ -546,6 +549,14 @@ function App({appLock}:{appLock:LockControls}) {
         balance_minor: parseMoney(read(form, 'amount'), account.currency), date: read(form, 'date'), notes: read(form, 'notes'),
       }))
     } else if (dialog?.type === 'budget') {
+      if (dialog.budget.target_minor !== undefined) {
+        void save((synced ? previewPath : '') + '/plan/categories/' + dialog.budget.id + '/monthly-target', 'PUT', () => {
+          const amount = parseMoney(read(form, 'amount') || '0', 'USD')
+          if (amount < 0) throw new Error('Enter a positive target or leave blank to clear it.')
+          return {target_minor: amount}
+        })
+        return
+      }
       void save((synced ? previewPath : '') + '/budgets/' + month + '/' + dialog.budget.id, 'PUT', () => ({
         limit_minor: read(form, 'amount') ? parseMoney(read(form, 'amount'), 'USD') : null,
       }))
@@ -557,7 +568,8 @@ function App({appLock}:{appLock:LockControls}) {
   const overviewView=rangeActive?(ready&&overviewReports?.key===periodKey?{...ready,transactions:overviewReports.cashflow.transactions??[],spending:overviewReports.spending,spending_preview:overviewReports.spending}:undefined):ready
   const flow=page==='Overview'&&overviewView?overviewFlow(overviewView,overviewPending):undefined
 
-  const budgetRows = ready?.budgets.filter(budget => budget.limit_minor !== null).slice(0, 4) ?? []
+  const budgetRows = ready?.budgets.filter(budget => budget.target_minor !== undefined || budget.limit_minor !== null)
+    .sort((a,b) => Number(a.target_minor === null) - Number(b.target_minor === null)).slice(0, 4) ?? []
   const editTransaction = (entry: Transaction) => {
     if (entry.manual_source) {
       if (unified) {
@@ -572,7 +584,7 @@ function App({appLock}:{appLock:LockControls}) {
       open({ type: 'sandbox-transaction', entry })
     } else open({ type: 'transaction', entry })
   }
-  const editBudget = (budget: Budget) => ready?.budget_method && ready.budget_method!=='categories' ? setPage('Budgets') : open({ type: 'budget', budget })
+  const editBudget = (budget: Budget) => open({ type: 'budget', budget })
   const drillSpending = (ids: number[], label: string, origin: Page = 'Spending', rows?: Transaction[]) => {
     setDrillOrigin(origin); setKindFilter('all'); setPostingFilter('all'); setSortOrder('newest')
     setAllReviewDates(Boolean(rows))
@@ -756,7 +768,7 @@ function App({appLock}:{appLock:LockControls}) {
     {dialog && data && <Modal inspector={['transaction', 'sandbox-transaction', 'account', 'balance'].includes(dialog.type)} title={
       dialog.type === 'manual-transfers' ? 'Manual transfer matches' : dialog.type === 'account' ? dialog.account ? 'Edit account' : 'Add account'
         : dialog.type === 'balance' ? 'Record balance'
-        : dialog.type === 'budget' ? dialog.budget.name + ' limit'
+        : dialog.type === 'budget' ? dialog.budget.name + (dialog.budget.target_minor !== undefined ? ' monthly target' : ' limit')
         : dialog.type === 'sandbox-transaction' ? mode === 'live' ? 'Classify bank transaction' : 'Classify test transaction'
         : dialog.template ? 'New template' : dialog.entry && 'date' in dialog.entry ? 'Edit transaction' : 'Add transaction'
     } close={() => { if (!busy) setDialog(null) }}>
@@ -787,7 +799,11 @@ function App({appLock}:{appLock:LockControls}) {
             <label>Date<input name="date" type="date" defaultValue={today()} max={today()} required /></label>
             <label>Notes<textarea name="notes" maxLength={2000} /></label>
           </>}
-          {dialog.type === 'budget' && <>
+          {dialog.type === 'budget' && dialog.budget.target_minor !== undefined && <>
+            <label>Monthly spending target (USD)<input data-autofocus name="amount" inputMode="decimal" defaultValue={dialog.budget.target_minor === null ? '' : editableMoney(dialog.budget.target_minor)} /></label>
+            <p className="muted">Applies to all months. Leave blank to clear the target. Your cash assignments stay the same.</p>
+          </>}
+          {dialog.type === 'budget' && dialog.budget.target_minor === undefined && <>
             <p className="muted">{activeMonth} · Leave blank to clear this limit.</p>
             <label>Limit (USD)<input data-autofocus name="amount" inputMode="decimal" defaultValue={dialog.budget.limit_minor === null ? '' : editableMoney(dialog.budget.limit_minor)} /></label>
           </>}
