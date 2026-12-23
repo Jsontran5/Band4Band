@@ -85,8 +85,14 @@ export function RemovalReview({request,money,revision,refresh}:Props) {
       </div>
     </article>
   }
-  return <details className="merchant-rules removal-panel">
-    <summary>Removed transactions · {error?'Retry':data?pending.length+' to review':'Loading…'}</summary>
+  return <details className="merchant-rules removal-panel" data-review-needed={!!error || pending.length>0}>
+    <summary>
+      <span>Removed transactions</span>
+      <span className="review-counts" role="status">
+        {pending.length>0 && <strong>{pending.length} to review</strong>}
+        {error ? <strong>Retry</strong> : !data ? 'Checking…' : !pending.length && 'All clear'}
+      </span>
+    </summary>
     <p>All saved dates. Posted removals stay included unless a likely replacement is found. Check against your statement before dismissing.</p>
     {error && <p role="alert">{error} <button className="secondary small" onClick={()=>{setError('');setRetry(n=>n+1)}}>Refresh</button></p>}
     {pending.map(row)}

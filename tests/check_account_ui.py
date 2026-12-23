@@ -280,7 +280,7 @@ def run():
                     ready("!document.querySelector('dialog[open]') && document.querySelector('.transfer-panel > summary')?.textContent.includes('0 linked')")
                     js("[...document.querySelectorAll('[aria-label=\"Transfer match view\"] button')].find(b=>b.textContent==='Suggestions').click()")
                     js('document.querySelector(' + json.dumps(selector) + ').querySelector("button.secondary").click()')
-                    ready("document.querySelector('.transfer-panel > summary')?.textContent.includes('1 suggestions')")
+                    ready("document.querySelector('.transfer-panel[data-review-needed=true] .review-counts strong')?.textContent === '1 suggestion'")
                     js("[...document.querySelectorAll('[aria-label=\"Transfer match view\"] button')].find(b=>b.textContent==='Dismissed').click()")
                     screenshot(label + '-dismissed-transfer')
                     js("document.querySelector('.transfer-panel .transfer-match button').click()")

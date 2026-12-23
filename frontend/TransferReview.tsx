@@ -31,6 +31,10 @@ export function TransferReview({ path, request, money, revision, complete, focus
   const [removing, setRemoving] = useState<Saved>()
   const panel = useRef<HTMLDetailsElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
+  const linked = (data?.saved.filter(item => item.state === 'confirmed') ?? [])
+    .sort((a,b) => Number(a.valid) - Number(b.valid))
+  const needsAttention = linked.filter(item => !item.valid).length
+  const suggestions = data?.suggestions.length ?? 0
   useEffect(() => {
     const controller = new AbortController()
     request<Data>(path, 'GET', undefined, controller.signal).then(result => { setData(result); setError('') })
@@ -43,7 +47,7 @@ export function TransferReview({ path, request, money, revision, complete, focus
     if (panel.current) panel.current.open = true
     setView('linked')
     if (data) {
-      const index = data.saved.filter(item => item.state === 'confirmed').findIndex(item => item.id === focusId)
+      const index = linked.findIndex(item => item.id === focusId)
       setPage(Math.max(0, Math.floor(index / 8)))
       panel.current?.scrollIntoView({ block: 'start' }); setFocusId(null)
     }
@@ -52,14 +56,26 @@ export function TransferReview({ path, request, money, revision, complete, focus
     setBusy(true); setError('')
     try { await work() } catch (failure) { setError((failure as Error).message) } finally { setBusy(false) }
   }
-  const saved = data?.saved.filter(item => item.state === (view === 'linked' ? 'confirmed' : 'dismissed')) ?? []
+  const saved = view === 'linked' ? linked : data?.saved.filter(item => item.state === 'dismissed') ?? []
   const count = view === 'suggestions' ? data?.suggestions.length ?? 0 : saved.length
   const currentPage = Math.min(page, Math.max(0, Math.ceil(count / 8) - 1))
   const shown = (view === 'suggestions' ? data?.suggestions ?? [] : saved).slice(currentPage * 8, (currentPage + 1) * 8)
-  const needsAttention = data?.saved.filter(item => item.state === 'confirmed' && !item.valid).length ?? 0
   function close() { setPreview(undefined); setRemoving(undefined) }
-  return <details className="transfer-panel" ref={panel}>
-    <summary>Transfer &amp; card-payment matches {data && <span className="subtle">· {data.suggestions.length}{data.truncated ? '+' : ''} suggestions · {data.saved.filter(item => item.state === 'confirmed').length} linked{needsAttention > 0 ? ' · ' + needsAttention + ' need attention' : ''}</span>}</summary>
+  return <details className="transfer-panel" ref={panel} data-review-needed={!!error || suggestions>0 || needsAttention>0}>
+    <summary onClick={() => {
+      if (!panel.current?.open && (needsAttention || suggestions)) {
+        setView(needsAttention ? 'linked' : 'suggestions')
+        setPage(0)
+      }
+    }}>
+      <span>Transfer &amp; card-payment matches</span>
+      <span className="review-counts" role="status">
+        {needsAttention>0 && <strong>{needsAttention} {needsAttention===1?'link needs':'links need'} attention</strong>}
+        {suggestions>0 && <strong>{suggestions}{data?.truncated ? '+' : ''} {suggestions===1&&!data?.truncated?'suggestion':'suggestions'}</strong>}
+        {error ? <strong>Retry</strong> : !data ? 'Checking…' : !needsAttention && !suggestions && 'All clear'}
+        {data && <span>{linked.length} linked</span>}
+      </span>
+    </summary>
     <p className="analytics-note">Suggestions require equal amounts/currencies, different accounts, posted dates within five days, and a transfer/payment clue. These are clues, not proof. Nothing is linked automatically. Loan accounts are excluded because payments may include interest.</p>
     <div className="segmented" aria-label="Transfer match view">{['suggestions', 'linked', 'dismissed'].map(value => <button key={value} aria-pressed={view === value} onClick={() => { setView(value); setPage(0) }}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div>
     {error && <p className="notice" role="alert">{error}<button className="secondary small" onClick={() => setAttempt(value => value + 1)}>Retry</button></p>}
