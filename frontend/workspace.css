@@ -326,7 +326,6 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 }
 .portfolio-layout .investment-overview { grid-area: portfolio; grid-template-columns: minmax(0, 1.35fr) minmax(180px, 1fr); }
 .portfolio-layout .investment-empty { grid-area: portfolio; }
-.portfolio-layout .investment-records { grid-area: records; }
 .investment-sync { grid-area: connection; border: 0; background: var(--raised); }
 .investment-sync .section-heading { flex-wrap: wrap; }
 .investment-value { background: var(--active); border: 1px solid var(--line); }

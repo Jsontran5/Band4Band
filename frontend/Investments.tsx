@@ -5,6 +5,7 @@ import { recordedHistory } from './recordedHistory'
 import { SnapshotGuide } from './BankingHistory'
 import { ViewSelector } from './ViewSelector'
 import {InvestmentCashFlow} from './InvestmentCashFlow'
+import {PortfolioSankey} from './PortfolioSankey'
 import {HoldingHistory} from './HoldingHistory'
 import {orderInvestmentAccounts,moveInvestmentAccount} from './investmentAccountOrder'
 import {positionMetrics,positiveUsdHoldings,positiveUsdPosition} from './positionMetrics'
@@ -121,9 +122,11 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
   const holdings = allHoldings.filter(item => !search || `${item.name} ${item.ticker ?? ''}`.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => (b.value_minor ?? -Infinity) - (a.value_minor ?? -Infinity))
   const exposure = new Map<string, number>()
-  allHoldings.filter(positiveUsdPosition).forEach(item => {
-    const name = item.cash_equivalent ? 'Cash & equivalents' : nameOf(item.type)
-    exposure.set(name, (exposure.get(name) ?? 0) + item.value_minor!)
+  const positions=allHoldings.filter(positiveUsdPosition).map(item=>({
+    ...item,asset:item.cash_equivalent ? 'Cash & equivalents' : nameOf(item.type)
+  }))
+  positions.forEach(item => {
+    exposure.set(item.asset, (exposure.get(item.asset) ?? 0) + item.value_minor!)
   })
   const allocation = [...exposure.entries()].sort((a, b) => b[1] - a[1])
   const allocationTotal = positiveUsdHoldings(allHoldings)
@@ -177,6 +180,8 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
           {!allocation.length && <p className="empty">No valued USD holdings reported.</p>}<small>Missing values, other currencies, and short positions are excluded. Holdings may differ from balances because of settlement or update timing.</small>
         </section>
       </div>
+      <div className="portfolio-reports">
+      <PortfolioSankey key={account} accounts={accounts} positions={positions} money={money}/>
       <section className="card investment-records" data-view={tab}>
         <div className="investment-toolbar">
         <div className="section-heading"><ViewSelector label="Investment view" value={tab} onChange={setTab}
@@ -223,6 +228,7 @@ export function Investments({ sandbox, managed, live, request, money, openBank, 
           <details className="investment-history-help"><summary>History coverage</summary><p className="muted">{managed ? "History coverage varies by connection. View sync details in Bank sync." : <>Loaded range: {data.state?.activity_start ?? 'Not synced'} to {data.state?.activity_end ?? 'Not synced'}. Initial sync requests up to two years of available history. Later syncs reconcile the last seven days plus time since the previous sync. Reload history to check older corrections; older positions remain visible even when their purchase history is unavailable.</>}</p>{!managed && <button className="secondary small" disabled={busy} onClick={() => void sync(true, true)}>Reload available history</button>}</details>
         </>}
       </section>
+      </div>
     </>}
     <section className="card investment-sync">
       <div className="section-heading"><div><h2>{demo?'Sample investments':'Broker-reported investments'}</h2><small>{managed ? demo?"Fictional accounts, separate from your saved finances.":"View sync times for each institution in Bank sync." : <>Holdings: {stamp(data.state?.holdings_at)} / Activity: {stamp(data.state?.activity_at)}</>}</small></div><span className="chip">{demo?'SAMPLE DATA':live ? 'LIVE DATA' : 'TEST MODE'}</span></div>
