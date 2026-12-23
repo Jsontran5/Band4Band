@@ -1,4 +1,5 @@
 import {useChartProbe} from './chartProbe'
+import { CashSankey } from './CashSankey'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { ViewSelector } from './ViewSelector'
 import { MonthPicker, previousMonth } from './MonthPicker'
@@ -8,6 +9,7 @@ import type { Transaction } from './main'
 export type Bucket = { pending_count?: number; pending_purchase_count?: number; key: string; label: string; purchases_minor: number; refunds_minor: number; net_minor: number; transaction_ids: number[]; purchase_transaction_ids: number[] }
 type Day = { pending_count?: number; day: number; date: string; purchases_minor: number; refunds_minor: number; net_minor: number | null; cumulative_minor: number | null; transaction_ids: number[] }
 export type SpendingReport = {
+  budget_buckets?: Record<number,string>
   is_range?: boolean; range_start?: string; range_end?: string; elapsed_days?: number; point_interval?: string;
   comparison_start?: string | null; comparison_end?: string | null; transactions?: Transaction[];
   periods?: {month:string;net_minor:number;income_minor:number;spending_minor:number;transaction_ids:number[]}[];
@@ -232,6 +234,7 @@ export function SpendingPage({ month, money, drill: openDrill, changeMonth, sand
             {title === 'Daily average' ? <small>{report.is_range?'Per calendar day in range':'Per elapsed calendar day'}</small> : title === 'Net spending' ? <small>Purchases minus refunds</small> : title === 'Cash flow' && <small>Income minus net spending</small>}</section>)}
       </div>
       <details className="report-status-detail" aria-label="Report status breakdown"><summary><span>Posted {money(report.posted_minor??0)} · Pending {money(report.pending_minor??0)}</span><span className="muted">How pending works</span></summary><p>These totals and charts follow the activity filter. Pending amounts, dates and names can change or disappear on sync. Pending income cannot be assigned in your budget. {report.pending_count??0} pending {(report.pending_count??0)===1?'entry':'entries'} in this view.</p></details>
+      {cashflow && <CashSankey report={report} period={periodLabel} money={money} drill={drill} />}
       <section className="card spending-main">
         <div className="section-heading"><div><h2>{label} {report.is_range?'in this period':'this month'}</h2><small>{periodLabel} · {report.elapsed_days??report.through_day} {report.is_range?'calendar days':'elapsed days'}</small></div>
           <button className="secondary small" onClick={() => drill(report.eligible_ids, label + ' · ' + periodLabel + ' · ' + money(report.net_minor))}>View transactions →</button></div>

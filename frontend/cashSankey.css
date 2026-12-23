@@ -1,0 +1,58 @@
+.cash-sankey { container-type: inline-size; min-width: 0; }
+.flow-head,.flow-controls,.flow-foot,.flow-toggles,.flow-titles {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+}
+.flow-head,.flow-foot,.flow-titles { justify-content:space-between; }
+.flow-head h2 { margin:0 0 5px; }
+.flow-head small,.flow-caption,.flow-foot { color:var(--muted); font-size:.84rem; }
+.flow-titles { margin:28px 0 6px; text-transform:uppercase; letter-spacing:.11em; font-size:.69rem; font-weight:750; color:var(--muted); }
+.flow-plot { position:relative; --edge:clamp(135px,21%,220px); }
+.flow-plot svg { position:absolute; left:var(--edge); width:calc(100% - 2 * var(--edge)); height:100%; overflow:visible; }
+.flow-plot g { color:var(--stream); transition:opacity .15s; }
+.flow-plot g.dim {opacity:.46}
+.flow-plot g.lit path {fill:currentColor;opacity:.76}
+.flow-plot path {cursor:pointer}
+.flow-hub {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:162px;width:8px;background:var(--text);border-radius:3px;pointer-events:none}
+.cash-sankey [data-flow=income] {--stream:#478bf5}
+.cash-sankey [data-flow=needs] {--stream:#7862eb}
+.cash-sankey [data-flow=wants] {--stream:#f09946}
+.cash-sankey [data-flow=uncategorized] {--stream:#8697b4}
+.cash-sankey [data-flow=savings] {--stream:#13a9c6}
+.cash-sankey [data-flow=surplus] {--stream:#17b584}
+.cash-sankey [data-flow=shortfall] {--stream:#ee6773}
+.cash-sankey [data-flow=refund] {--stream:#ba6ecb}
+.cash-sankey button.flow-label {
+  display:grid;gap:2px;position:absolute;transform:translateY(-50%);width:var(--edge);min-width:0;
+  border:none;box-shadow:none;background:transparent;color:var(--text);font:inherit;cursor:pointer;
+  grid-template-columns:minmax(0,1fr);padding:5px 13px;line-height:1.25;
+}
+.flow-label.origin {left:0;text-align:right}
+.flow-label.destination {right:0;text-align:left}
+.flow-label i {position:absolute;width:7px;border-radius:3px;top:50%;transform:translateY(-50%);background:var(--stream)}
+.flow-label.origin i {right:-3px}
+.flow-label.destination i {left:-3px}
+.flow-label span,.flow-label strong,.flow-label small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flow-label span {font-size:.86rem;font-weight:600}
+.flow-label strong {font-size:1.05rem;font-variant-numeric:tabular-nums}
+.flow-label small {color:var(--muted);font-size:.7rem}
+.cash-sankey .flow-label:is(:hover,:focus-visible) {background:var(--active)}
+.flow-caption {text-align:center;padding:12px 0;overflow-wrap:anywhere}
+.flow-foot {border-top:1px solid var(--line);padding-top:14px}
+.flow-foot details[open] {width:100%}
+.flow-foot summary {cursor:pointer}
+.flow-toggles { gap:6px }
+.flow-toggles button {display:flex;align-items:center;gap:6px;padding:6px 10px;min-height:34px;border-radius:18px;font:inherit;background:transparent;color:var(--text);border:1px solid var(--line);cursor:pointer}
+.flow-toggles button:is(:hover,[aria-pressed=true]) {background:var(--active);border-color:var(--stream)}
+.flow-toggles b {font-size:1.05rem;line-height:1}
+@container (max-width:540px) {
+  .flow-plot {--edge:31%}
+  .cash-sankey button.flow-label {padding-inline:0 8px}
+  .cash-sankey button.destination {padding-inline:8px 0}
+  .flow-label strong {font-size:clamp(.7rem,3.6cqi,.93rem)}
+  .flow-label span {font-size:.76rem;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .flow-label small {font-size:.64rem}
+  .flow-head .flow-controls {gap:6px}
+  .flow-controls .view-selector button {padding-inline:8px}
+  .flow-toggles button {font-size:.76rem}
+  .flow-hub {width:5px}
+}
