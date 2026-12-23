@@ -55,6 +55,15 @@ def analytics_router(database, transactions, initialize=lambda: None):
                 result = spending_report(rows, selected(transactions(db, prior)) if prior else [], month, date.today(), measure=measure, comparison_month=prior, status=status)
             ids = set(result['eligible_ids'])
             result['transactions'] = [tx for tx in rows if tx['id'] in ids]
+            if measure == 'cashflow':
+                # Same category defaults as the plan, without loading funding or changing it.
+                buckets = {}
+                if db.execute("SELECT 1 FROM sqlite_schema WHERE name='budget_categories'").fetchone():
+                    buckets = dict(db.execute('SELECT category_id,bucket FROM budget_categories'))
+                result['budget_buckets'] = {
+                    tx['category_id']: buckets.get(tx['category_id'], 'needs')
+                    for tx in result['transactions'] if tx.get('category_id') and tx['kind'] != 'income'
+                }
             return result
 
     return router
