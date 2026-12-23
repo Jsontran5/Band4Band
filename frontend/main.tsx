@@ -236,7 +236,7 @@ function TransactionList({ transactions, edit, empty = 'No transactions match th
 }
 
 function BudgetRows({ budgets, edit, filter, compare = false }: { budgets: Budget[]; edit: (budget: Budget) => void; filter: (id: number) => void; compare?: boolean }) {
-  if (!budgets.length) return <p className="empty">Set up your categories in Budgets to track monthly progress.</p>
+  if (!budgets.length) return <p className="empty">Your top categories will appear here once they have posted net spending this month.</p>
   return <div className="budget-list">{budgets.map(budget => {
     const monthly = budget.target_minor !== undefined
     const amount = monthly ? budget.target_minor : budget.limit_minor
@@ -246,7 +246,7 @@ function BudgetRows({ budgets, edit, filter, compare = false }: { budgets: Budge
     return <div className="budget-row" key={budget.id}>
       <div><button className="text-button" onClick={() => filter(budget.id)}>{budget.name}</button><button className="secondary small" onClick={() => edit(budget)}>{remaining === null ? 'Set' : 'Edit'} {monthly ? 'target' : 'limit'}</button></div>
       {remaining !== null && <FinanceMeter label={budget.name + ' budget used'} max={1} value={Math.max(0, Math.min(1, percent))} over={remaining < 0} />}
-      <small>{money(budget.actual_minor)} spent{remaining === null ? ' · No target set' :
+      <small>{money(budget.actual_minor)} spent{remaining === null ? (monthly ? ' · No target set' : ' · No limit set') :
         ' of ' + money(limit) + ' · ' + money(Math.abs(remaining)) + (remaining < 0 ? ' over' : ' remaining')}{compare && ' · ' + money(budget.previous_actual_minor) + ' prior month'}</small>
     </div>
   })}</div>
@@ -569,8 +569,8 @@ function App({appLock}:{appLock:LockControls}) {
   const overviewView=rangeActive?(ready&&overviewReports?.key===periodKey?{...ready,transactions:overviewReports.cashflow.transactions??[],spending:overviewReports.spending,spending_preview:overviewReports.spending}:undefined):ready
   const flow=page==='Overview'&&overviewView?overviewFlow(overviewView,overviewPending):undefined
 
-  const budgetRows = ready?.budgets.filter(budget => budget.target_minor !== undefined || budget.limit_minor !== null)
-    .sort((a,b) => Number(a.target_minor === null) - Number(b.target_minor === null)).slice(0, 4) ?? []
+  const budgetRows = ready?.budgets.filter(budget => !budget.archived && budget.actual_minor > 0)
+    .sort((a,b) => b.actual_minor - a.actual_minor || a.name.localeCompare(b.name)).slice(0, 4) ?? []
   const editTransaction = (entry: Transaction) => {
     if (entry.manual_source) {
       if (unified) {
@@ -681,7 +681,7 @@ function App({appLock}:{appLock:LockControls}) {
             report={{transactions:flow.eligible,net_minor:flow.total,budget_buckets:rangeActive?overviewReports?.cashflow.budget_buckets:overviewView.budget_buckets}}
             drill={(ids,label)=>drillSpending(ids,label,'Overview',rangeActive?overviewView.transactions:undefined)}/>}
           <div className="overview-summary">
-            <section className="card overview-budget"><div className="section-heading"><div><h2>Monthly budget progress · posted</h2><small>{activeMonth} · Budgets stay monthly</small></div><button className="secondary small with-icon" onClick={() => setPage('Budgets')}>View budgets <Icon name="right" /></button></div>
+            <section className="card overview-budget"><div className="section-heading"><div><h2>Monthly budget progress</h2><small>{activeMonth} · Top 4 by posted spending after refunds</small></div><button className="secondary small with-icon" onClick={() => setPage('Budgets')}>View budgets <Icon name="right" /></button></div>
               <BudgetRows budgets={budgetRows} edit={editBudget} filter={filterCategory} />
             </section>
             <AssetSummary accounts={ready.accounts.filter(account => chartAccountIds?.includes(account.id))} loading={chartAccountIds === null} money={money} openAccounts={() => setPage('Accounts')} />
