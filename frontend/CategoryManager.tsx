@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { trapDialogFocus } from './dialogFocus'
 
+export const targetPeriods = [
+  ['once', 'This month only'],
+  ['future', 'This month and future months'],
+  ['all', 'All months'],
+] as const
+
 type Request=<T>(path:string,method?:string,body?:object,signal?:AbortSignal)=>Promise<T>
 type Budget={group:string;bucket:'needs'|'wants'|'savings';target_minor:number;target_type:string;target_date:string|null;repeat_monthly:boolean}
 type Category={id:number;name:string;kind:string;archived:number;can_delete:boolean;references:Record<string,Record<string,number>>;budget:Budget|null}
@@ -11,22 +17,26 @@ type Preview={source:Category;target:Category;token:string;confirmation:string;l
 const labels:Record<string,string>={preview_edits:'Saved transaction classifications',transactions:'Transactions',preview_budgets:'Monthly budget limits',monthly_budgets:'Monthly budget limits',merchant_rules:'Merchant rules',categorization_rules:'Categorization rules',recurring_templates:'Recurring templates',budget_categories:'Target / group settings',budget_events:'Budget allocation records'}
 const money=(v:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(v/100)
 
-export function CategoryManager({request,path,close,onChanged,initialSearch='',initialCategoryId,createInitially=false,transactions=[],month,includePending=true,onOpenTransaction}:{request:Request;path:string;close:()=>void;onChanged:()=>void;initialSearch?:string;initialCategoryId?:number;createInitially?:boolean;transactions?:Transaction[];month?:string;includePending?:boolean;onOpenTransaction?:(id:number)=>void}){
+export function CategoryManager({request,path,close,onChanged,initialSearch='',initialCategoryId,createInitially=false,transactions=[],month,funded,includePending=true,onOpenTransaction}:{request:Request;path:string;close:()=>void;onChanged:()=>void;initialSearch?:string;initialCategoryId?:number;createInitially?:boolean;transactions?:Transaction[];month:string;funded:boolean;includePending?:boolean;onOpenTransaction?:(id:number)=>void}){
   const ref=useRef<HTMLDialogElement>(null)
   const [data,setData]=useState<Data>();const [error,setError]=useState('');const [message,setMessage]=useState('');const [busy,setBusy]=useState(false)
   const [search,setSearch]=useState(initialSearch);const [filter,setFilter]=useState('active');const [kind,setKind]=useState('all');const [page,setPage]=useState(0)
   const [mode,setMode]=useState('list');const [selected,setSelected]=useState<Category>();const [name,setName]=useState('');const [target,setTarget]=useState(0);const [policy,setPolicy]=useState('sum');const [preview,setPreview]=useState<Preview>();const [confirmation,setConfirmation]=useState('');const [understood,setUnderstood]=useState(false)
   const [draftKind,setDraftKind]=useState('expense');const [budget,setBudget]=useState<Budget>({...emptyBudget});const [amount,setAmount]=useState('0.00');const initial=useRef(false)
+  const listPath=path+'?month='+month
+  const [scope,setScope]=useState('future')
+  const [scopeChanged,setScopeChanged]=useState(false)
+  function resetScope(){setScope('future');setScopeChanged(false)}
   const title=mode==='create'?'New category':mode==='edit'?'Edit category':mode==='merge'?'Merge categories':mode==='delete'?'Delete unused category':'Manage categories'
   useEffect(()=>{if(data&&!initial.current){initial.current=true;if(initialCategoryId){const c=data.categories.find(c=>c.id===initialCategoryId);if(c)begin('edit',c);else setError('Category no longer exists. Reload the list.')}else if(createInitially)startCreate()}},[data,initialCategoryId,createInitially])
-  function startCreate(){setSelected(undefined);setName('');setDraftKind('expense');setBudget({...emptyBudget});setAmount('0.00');setMode('create');setError('');setMessage('')}
+  function startCreate(){resetScope();setSelected(undefined);setName('');setDraftKind('expense');setBudget({...emptyBudget});setAmount('0.00');setMode('create');setError('');setMessage('')}
   useEffect(()=>{if(mode==='create'||mode==='edit')ref.current?.querySelector<HTMLInputElement>('input[name=category_name]')?.focus();else if(mode==='list')ref.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus()},[mode])
-  async function load(){const d=await request<Data>(path);setData(d)}
-  useEffect(()=>{const controller=new AbortController();request<Data>(path,'GET',undefined,controller.signal).then(setData).catch(e=>{if(!controller.signal.aborted)setError(e.message)});return()=>controller.abort()},[request,path])
+  async function load(){const d=await request<Data>(listPath);setData(d)}
+  useEffect(()=>{const controller=new AbortController();request<Data>(listPath,'GET',undefined,controller.signal).then(setData).catch(e=>{if(!controller.signal.aborted)setError(e.message)});return()=>controller.abort()},[request,listPath])
   useEffect(()=>{const source=document.activeElement as HTMLElement|null;ref.current?.showModal();ref.current?.querySelector<HTMLElement>('input,button')?.focus();return()=>source?.focus()},[])
   useEffect(()=>{setPage(0)},[search,filter,kind])
   async function run(work:()=>Promise<unknown>,text:string,back=true){setBusy(true);setError('');try{await work();await load();onChanged();setMessage(text);if(back){setMode('list');setPreview(undefined)}}catch(e){setError((e as Error).message);setPreview(undefined);setConfirmation('')}finally{setBusy(false)}}
-  function begin(action:string,category:Category){setMode(action);setSelected(category);setName(category.name);setDraftKind(category.kind);setBudget({...emptyBudget,...category.budget});setAmount(((category.budget?.target_minor??0)/100).toFixed(2));setTarget(0);setPreview(undefined);setConfirmation('');setUnderstood(false);setError('');setMessage('')}
+  function begin(action:string,category:Category){resetScope();setMode(action);setSelected(category);setName(category.name);setDraftKind(category.kind);setBudget({...emptyBudget,...category.budget});setAmount(((category.budget?.target_minor??0)/100).toFixed(2));setTarget(0);setPreview(undefined);setConfirmation('');setUnderstood(false);setError('');setMessage('')}
   const rows=data?.categories.filter(c=>(filter==='all'||(filter==='archived'?!!c.archived:!c.archived))&&(kind==='all'||c.kind===kind)&&c.name.toLowerCase().includes(search.toLowerCase()))??[]
   const current=Math.min(page,Math.max(0,Math.ceil(rows.length/12)-1))
   const targets=data?.categories.filter(c=>c.id!==selected?.id&&c.kind===selected?.kind&&!c.archived)??[]
@@ -46,7 +56,11 @@ export function CategoryManager({request,path,close,onChanged,initialSearch='',i
     </>}
     {data&&(mode==='create'||mode==='edit')&&<form className="category-editor" onSubmit={e=>{e.preventDefault();void run(async()=>{
       if(draftKind==='expense'&&!/^\d+(\.\d{1,2})?$/.test(amount.trim()))throw Error('Enter a target amount with up to two decimal places.');
-      const fields=draftKind==='expense'?{...budget,target_minor:Math.round(Number(amount)*100)}:undefined;
+      const target_minor=Math.round(Number(amount)*100)
+      const changed=scopeChanged || target_minor!==selected?.budget?.target_minor || selected?.budget?.target_type!=='monthly'
+      const fields=draftKind==='expense'?{...budget,target_minor,...(budget.target_type==='monthly' ? {
+        target_month:month,target_scope:changed ? scope : undefined
+      } : {})}:undefined;
       const payload={token:data.token,name,...(fields?{budget:fields}:{})};
       if(mode==='create'){await request(path,'POST',{...payload,kind:draftKind});setSearch(name);setFilter('active');setKind('all')}
       else await request(path+'/'+selected!.id,'PUT',payload);
@@ -60,8 +74,11 @@ export function CategoryManager({request,path,close,onChanged,initialSearch='',i
         <label>Target amount (USD)<input name="target" inputMode="decimal" required value={amount} onChange={e=>setAmount(e.target.value)}/></label>
         <label>Target behavior<select name="target_type" value={budget.target_type} onChange={e=>setBudget({...budget,target_type:e.target.value})}><option value="monthly">Monthly spending target</option><option value="contribution">Contribute each month</option><option value="refill">Save / refill up to an amount</option><option value="dated">Save by a date</option></select></label>
         {budget.target_type==='dated'&&<label>Goal date<input name="target_date" type="date" required value={budget.target_date??''} onChange={e=>setBudget({...budget,target_date:e.target.value||null})}/></label>}
-        <label className="checkbox"><input type="checkbox" checked={budget.repeat_monthly} onChange={e=>setBudget({...budget,repeat_monthly:e.target.checked})}/>Repeat the last monthly limit when a new month has no limit</label>
-      </details><p className="analytics-note">Bucket and target settings apply across reporting months. Targets do not assign money.</p></>}
+        {budget.target_type==='monthly'&&<label>Apply to · {month}<select name="target_scope" value={scope} onChange={e=>{setScope(e.target.value);setScopeChanged(true)}}>
+          {targetPeriods.map(([value,label])=><option key={value} value={value}>{label}</option>)}
+        </select></label>}
+        {!funded&&<label className="checkbox"><input type="checkbox" checked={budget.repeat_monthly} onChange={e=>setBudget({...budget,repeat_monthly:e.target.checked})}/>Repeat the last monthly limit when a new month has no limit</label>}
+      </details><p className="analytics-note">Buckets and savings goals apply across all months. Targets do not assign money.</p></>}
       {draftKind==='income'&&<p className="analytics-note">Income categories label received money. They do not have Needs/Wants buckets, savings targets, or funded assignments.</p>}
       {selected&&<details><summary>Transactions{month?' · '+month:''} · {transactions.filter(t=>t.category_id===selected.id&&(includePending||!t.pending)&&!t.needs_review&&!t.transfer_pair_id).length}</summary>{transactions.filter(t=>t.category_id===selected.id&&(includePending||!t.pending)&&!t.needs_review&&!t.transfer_pair_id).map(t=><button className="budget-card-row budget-transaction-link" key={t.id} type="button" aria-label={'Open transaction: '+t.merchant+' on '+t.date} onClick={()=>onOpenTransaction?.(t.id)} disabled={!onOpenTransaction}><strong>{t.merchant}</strong><small>{t.date} · {t.account_name} <span className="posting-status" data-status={t.pending?'pending':'posted'}>{t.pending?'Pending':'Posted'}</span></small><span>{t.kind==='expense'?'−':'+'}{money(t.amount_minor)}</span><small>View transaction details →</small></button>)}</details>}
       <div className="form-actions"><button type="button" className="secondary" onClick={()=>{setMode('list');setError('')}}>Back to categories</button><button type="submit" className="primary">{busy?'Saving…':mode==='create'?'Create category':'Save category'}</button></div>

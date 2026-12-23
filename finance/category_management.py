@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
 from typing import Annotated, Literal
 
+from .budgeting import TargetPeriod, effective_targets, set_monthly_target
 from .db import connect, database_lock
 
 
@@ -57,7 +58,7 @@ def state_token(stores):
         names=tables(db)
         selected=['preview_categories' if sandbox else 'categories','preview_edits' if sandbox else 'transactions','accounts','transactions','transfer_links','balance_snapshots','budget_seen',
             'preview_budgets' if sandbox else 'monthly_budgets','merchant_rules','categorization_rules','recurring_templates',
-            'budget_categories','budget_events','budget_undos','budget_settings','category_lifecycle','category_sync']
+            'budget_categories','budget_targets','budget_events','budget_undos','budget_settings','category_lifecycle','category_sync']
         value.append({name:[dict(r) for r in db.execute(f'SELECT * FROM {name} ORDER BY rowid')] for name in selected if name in names})
     return hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
 
@@ -96,8 +97,11 @@ def merge_one(db,sandbox,source,target,policy):
         db.execute(f'INSERT INTO {limits} VALUES (?,?,?) ON CONFLICT(month,category_id) DO UPDATE SET limit_minor=excluded.limit_minor',(row['month'],target,value))
     db.execute(f'DELETE FROM {limits} WHERE category_id=?',(source,))
     if db.execute('SELECT 1 FROM budget_categories WHERE category_id=?',(target,)).fetchone():
+        db.execute('DELETE FROM budget_targets WHERE category_id=?',(source,))
         db.execute('DELETE FROM budget_categories WHERE category_id=?',(source,))
-    else:db.execute('UPDATE budget_categories SET category_id=? WHERE category_id=?',(target,source))
+    else:
+        for table_name in ('budget_categories','budget_targets'):
+            db.execute(f'UPDATE {table_name} SET category_id=? WHERE category_id=?',(target,source))
     db.execute('UPDATE budget_events SET category=? WHERE category=?',('c:'+str(target),'c:'+str(source)))
     db.execute('DELETE FROM category_lifecycle WHERE category_id=?',(source,))
     db.execute('DELETE FROM category_sync WHERE local_id=?',(source,))
@@ -108,7 +112,7 @@ def merge_one(db,sandbox,source,target,policy):
 
 
 Name=Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=120)]
-class BudgetFields(BaseModel):
+class BudgetFields(TargetPeriod):
     group:Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=80)]='Everyday spending'
     bucket:Literal['needs','wants','savings']='needs'
     target_minor:int=Field(default=0,strict=True,ge=0,le=1_000_000_000_000)
@@ -119,20 +123,30 @@ class BudgetFields(BaseModel):
 
 def category_budget(db,identifier):
     row=db.execute('SELECT * FROM budget_categories WHERE category_id=?',(identifier,)).fetchone()
-    if not row:return BudgetFields().model_dump(mode='json')
+    if not row:return BudgetFields().model_dump(mode='json',exclude={'target_month','target_scope'})
     return {'group':row['group_name'],**{key:row[key] for key in ['bucket','target_minor','target_type','target_date','repeat_monthly']}}
 
 
 def save_category_budget(db,identifier,item):
     if item.target_type=='dated' and not item.target_date:
         raise HTTPException(422,'Choose a date for the savings goal.')
-    # Keep a genuinely unused default category eligible for guarded deletion.
-    if item==BudgetFields() and not db.execute('SELECT 1 FROM budget_categories WHERE category_id=?',(identifier,)).fetchone():return
+    existing=db.execute('SELECT target_type,target_minor FROM budget_categories WHERE category_id=?',(identifier,)).fetchone()
+    if not existing and item.model_copy(update={'target_month':None,'target_scope':None})==BudgetFields():
+        return
+    scoped=item.target_type=='monthly' and item.target_month is not None
+    if scoped:
+        # A rename or bucket edit must not turn a temporary amount into a recurring one.
+        baseline=existing[1] if existing and existing[0]=='monthly' else 0
+    else:
+        baseline=item.target_minor
+        db.execute('DELETE FROM budget_targets WHERE category_id=?',(identifier,))
     db.execute('''INSERT INTO budget_categories VALUES (?,?,?,?,?,?,?)
         ON CONFLICT(category_id) DO UPDATE SET group_name=excluded.group_name,bucket=excluded.bucket,
         target_minor=excluded.target_minor,target_type=excluded.target_type,target_date=excluded.target_date,
         repeat_monthly=excluded.repeat_monthly''',
-        (identifier,item.group,item.bucket,item.target_minor,item.target_type,item.target_date.isoformat() if item.target_date else None,int(item.repeat_monthly)))
+        (identifier,item.group,item.bucket,baseline,item.target_type,item.target_date.isoformat() if item.target_date else None,int(item.repeat_monthly)))
+    if scoped and item.target_scope:
+        set_monthly_target(db,identifier,item.target_minor,item.target_month,item.target_scope)
 
 
 class Create(BaseModel):
@@ -203,13 +217,16 @@ def category_router(path,*,sandbox=False,initialize=lambda:None,source_database=
         if mode is None:raise HTTPException(409,'Backup destination is unavailable.')
         return store.create(mode)
     @router.get('')
-    def listing():
+    def listing(month:str|None=None):
         prepare()
         with context() as (db,manual):
             rows=catalog(db,sandbox)
+            overrides=effective_targets(db,month or date.today().isoformat()[:7])
             token=state_token([(db,sandbox,None,None)]+([(manual,False,None,None)] if manual else []))
             for row in rows:
                 row['budget']=category_budget(db,row['id']) if row['kind']=='expense' else None
+                if row['budget'] and row['id'] in overrides:
+                    row['budget']['target_minor']=overrides[row['id']]
                 linked=stores(db,manual,row['id'])
                 row['references']={('connected' if shared and preview else 'manual' if shared else 'workspace'):references(current,preview,s) for current,preview,s,_ in linked}
                 row['can_delete']=not any(sum(counts.values()) for counts in row['references'].values())

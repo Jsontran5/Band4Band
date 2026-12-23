@@ -23,6 +23,8 @@ def initialize_budget(db):
         '''CREATE TABLE IF NOT EXISTS budget_categories(category_id INTEGER PRIMARY KEY,group_name TEXT NOT NULL,
            bucket TEXT NOT NULL,target_minor INTEGER NOT NULL DEFAULT 0,target_type TEXT NOT NULL DEFAULT 'monthly',
            target_date TEXT,repeat_monthly INTEGER NOT NULL DEFAULT 0)''',
+        '''CREATE TABLE IF NOT EXISTS budget_targets(category_id INTEGER NOT NULL, month TEXT NOT NULL,
+           once_only INTEGER NOT NULL, amount_minor INTEGER NOT NULL, PRIMARY KEY(category_id,month,once_only))''',
         '''CREATE TABLE IF NOT EXISTS budget_events(id INTEGER PRIMARY KEY,batch TEXT NOT NULL,date TEXT NOT NULL,
            category TEXT NOT NULL,amount_minor INTEGER NOT NULL,kind TEXT NOT NULL,source TEXT,signature TEXT,
            note TEXT NOT NULL,created_at TEXT NOT NULL)''',
@@ -103,6 +105,27 @@ def monthly_summary(rows, categories, ratios, *, include_pending=False):
             'excluded_count': sum(bool(tx['needs_review'] or tx['pending'] and (not include_pending or tx['kind'] not in {'expense','refund'})) for tx in rows)}
 
 
+def effective_targets(db,month):
+    # Legacy category amounts are the baseline. A one-month exception takes
+    # precedence over the latest recurring amount, including an explicit zero.
+    return dict(db.execute('''SELECT category_id,amount_minor FROM budget_targets
+        WHERE (once_only=0 AND month<=?) OR (once_only=1 AND month=?)
+        ORDER BY month,once_only''',(month,month)))
+
+
+def set_monthly_target(db,identifier,amount,month,scope):
+    if scope=='all':
+        db.execute('DELETE FROM budget_targets WHERE category_id=?',(identifier,))
+        db.execute('UPDATE budget_categories SET target_minor=? WHERE category_id=?',(amount,identifier))
+        return
+    if not month:
+        raise HTTPException(422,'Choose a reporting month.')
+    if scope=='future':
+        db.execute('DELETE FROM budget_targets WHERE category_id=? AND month>=?',(identifier,month))
+    db.execute('INSERT OR REPLACE INTO budget_targets VALUES (?,?,?,?)',
+               (identifier,month,int(scope=='once'),amount))
+
+
 def projection(db, sandbox, month):
     accounts, rows = ledger(db, sandbox)
     settings = config(db)
@@ -112,6 +135,9 @@ def projection(db, sandbox, month):
     table = 'preview_budgets' if sandbox else 'monthly_budgets'
     limits = dict(db.execute(f'SELECT category_id,limit_minor FROM {table} WHERE month=?',(month,)))
     events = [dict(row) for row in db.execute('SELECT e.* FROM budget_events e LEFT JOIN budget_undos u ON e.batch=u.batch WHERE u.batch IS NULL ORDER BY e.id')]
+    for identifier,amount in effective_targets(db,month).items():
+        if identifier in metadata:
+            metadata[identifier]['target_minor']=amount
     token = digest([settings, accounts, [{k:v for k,v in tx.items() if k!='observed_at'} for tx in rows], events, metadata, limits])
     current = [tx for tx in rows if tx['currency']=='USD' and tx['date'][:7]==month and tx['date']<=date.today().isoformat()]
     actual, previous, txids = defaultdict(int), defaultdict(int), defaultdict(list)
@@ -293,7 +319,12 @@ class Settings(BaseModel):
     method:Literal['categories','zero','ratio','custom']
     ratios:list[int]=Field(default=[50,30,20],min_length=3,max_length=3)
 
-class MonthlyTarget(BaseModel):
+class TargetPeriod(BaseModel):
+    target_month:str|None=Field(default=None,pattern=r'^[0-9]{4}-(0[1-9]|1[0-2])$')
+    target_scope:Literal['once','future','all']|None=None
+
+
+class MonthlyTarget(TargetPeriod):
     target_minor:int=Field(strict=True,ge=0,le=1_000_000_000_000)
 
 class CategoryEdit(BaseModel):
@@ -392,12 +423,11 @@ def budget_router(path, *, sandbox=False, initialize=lambda:None, source_databas
             if not db.execute(f"SELECT 1 FROM {table} WHERE id=? AND kind='expense'",(identifier,)).fetchone():
                 raise HTTPException(404,'Category not found.')
             # Only change the amount. Preserve grouping and never overwrite a savings goal.
-            updated=db.execute("""INSERT INTO budget_categories(category_id,group_name,bucket,target_minor)
-                VALUES (?,'Everyday spending','needs',?)
-                ON CONFLICT(category_id) DO UPDATE SET target_minor=excluded.target_minor
-                WHERE budget_categories.target_type='monthly'""",(identifier,item.target_minor))
-            if not updated.rowcount:
+            db.execute("""INSERT OR IGNORE INTO budget_categories(category_id,group_name,bucket)
+                VALUES (?,'Everyday spending','needs')""",(identifier,))
+            if db.execute('SELECT target_type FROM budget_categories WHERE category_id=?',(identifier,)).fetchone()[0]!='monthly':
                 raise HTTPException(409,'This category now uses a different goal. Review it in Budgets.')
+            set_monthly_target(db,identifier,item.target_minor,item.target_month,item.target_scope or ('future' if item.target_month else 'all'))
         return {'saved':True}
 
     @router.put('/categories/{identifier}')
@@ -410,6 +440,7 @@ def budget_router(path, *, sandbox=False, initialize=lambda:None, source_databas
             table='preview_categories' if sandbox else 'categories'
             if not db.execute(f"SELECT 1 FROM {table} WHERE id=? AND kind='expense'",(identifier,)).fetchone():
                 raise HTTPException(404,'Category not found.')
+            db.execute('DELETE FROM budget_targets WHERE category_id=?',(identifier,))
             db.execute('INSERT INTO budget_categories VALUES (?,?,?,?,?,?,?) ON CONFLICT(category_id) DO UPDATE SET group_name=excluded.group_name,bucket=excluded.bucket,target_minor=excluded.target_minor,target_type=excluded.target_type,target_date=excluded.target_date,repeat_monthly=excluded.repeat_monthly',
                 (identifier,item.group.strip(),item.bucket,item.target_minor,item.target_type,item.target_date.isoformat() if item.target_date else None,int(item.repeat_monthly)))
         return {'saved':True}
@@ -547,10 +578,12 @@ def overview_budgets(db,sandbox,month,budgets):
                 if prior:row['limit_minor']=prior[0]
         return budgets,settings['method']
     # Compare full-month posted activity with recurring targets, independent of funding.
+    overrides=effective_targets(db,month)
     targets={r[0]:(r[1],r[2]) for r in db.execute('SELECT category_id,target_type,target_minor FROM budget_categories')}
     result=[]
     for row in budgets:
         kind,target=targets.get(row['id'],('monthly',0))
+        target=overrides.get(row['id'],target)
         if kind=='monthly' and not row.get('archived') and (target or row['actual_minor']):
             result.append({**row,'target_minor':target or None})
     return result,settings['method']

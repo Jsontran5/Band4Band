@@ -28,6 +28,7 @@ import { PageHelp } from './Help'
 import { AccountNickname } from './AccountNickname'
 import { RefreshAll } from './RefreshAll'
 import { StartupStatus } from './StartupStatus'
+import { targetPeriods } from './CategoryManager'
 import { BudgetWorkspace } from './BudgetWorkspace'
 import { TransactionFlow, type Flow } from './TransactionFlow'
 import { FinanceMeter } from './FinanceMeter'
@@ -553,7 +554,7 @@ function App({appLock}:{appLock:LockControls}) {
         void save((synced ? previewPath : '') + '/plan/categories/' + dialog.budget.id + '/monthly-target', 'PUT', () => {
           const amount = parseMoney(read(form, 'amount') || '0', 'USD')
           if (amount < 0) throw new Error('Enter a positive target or leave blank to clear it.')
-          return {target_minor: amount}
+          return {target_minor: amount, target_month: month, target_scope: read(form, 'target_scope')}
         })
         return
       }
@@ -801,7 +802,10 @@ function App({appLock}:{appLock:LockControls}) {
           </>}
           {dialog.type === 'budget' && dialog.budget.target_minor !== undefined && <>
             <label>Monthly spending target (USD)<input data-autofocus name="amount" inputMode="decimal" defaultValue={dialog.budget.target_minor === null ? '' : editableMoney(dialog.budget.target_minor)} /></label>
-            <p className="muted">Applies to all months. Leave blank to clear the target. Your cash assignments stay the same.</p>
+            <label>Apply to &middot; {activeMonth}<select name="target_scope" defaultValue="future">
+              {targetPeriods.map(([value,label])=><option key={value} value={value}>{label}</option>)}
+            </select></label>
+            <p className="muted">Leave blank to clear the target. Your cash assignments stay the same.</p>
           </>}
           {dialog.type === 'budget' && dialog.budget.target_minor === undefined && <>
             <p className="muted">{activeMonth} · Leave blank to clear this limit.</p>

@@ -52,6 +52,41 @@ class BudgetTests(TestCase):
         self.assertEqual(self.client.put(path+'/monthly-target',json={'target_minor':0}).status_code,409)
         self.assertEqual(self.row()['target_minor'],500)
 
+    def test_monthly_target_periods_across_overview_library_and_plan(self):
+        self.setup()
+        path=f'/api/plan/categories/{self.category}/monthly-target'
+        library='/api/category-management'
+        def quick(amount,month,scope):
+            response=self.client.put(path,json={'target_month':month,'target_scope':scope,'target_minor':amount})
+            self.assertEqual(response.status_code,200,response.text)
+        def edit(month,amount,scope=None):
+            token=self.client.get(library,params={'month':month}).json()['token']
+            budget={'group':'Travel','target_month':month,'target_minor':amount,'target_scope':scope}
+            r=self.client.put(f'{library}/{self.category}',json={'token':token,'budget':budget})
+            self.assertEqual(r.status_code,200,r.text)
+        def check(month,expected):
+            params={'month':month}
+            rows=self.client.get('/api/overview',params=params).json()['budgets']
+            self.assertEqual(next((r['target_minor'] or 0 for r in rows if r['id']==self.category),0),expected)
+            categories=self.client.get(library,params=params).json()['categories']
+            self.assertEqual(next(c['budget']['target_minor'] for c in categories if c['id']==self.category),expected)
+            self.assertEqual(next(c['target_minor'] for c in self.get(month)['categories'] if c['id']==self.category),expected)
+        quick(100,'2026-12','all')
+        edit('2027-01',200,'future')
+        quick(350,'2027-01','once')
+        edit('2027-01',350)
+        check('2026-12',100)
+        check('2027-01',350)
+        check('2027-02',200)
+        edit('2027-02',0,'once')
+        check('2027-02',0)
+        check('2027-03',200)
+        quick(400,'2027-01','future')
+        check('2027-02',400)
+        edit('2027-03',500,'all')
+        check('2026-12',500)
+        check('2027-02',500)
+
     def test_monthly_overview_without_funding_setup_and_fixed_ratio(self):
         self.tx('income',200000)
         self.tx('expense',30000,self.card)
