@@ -5,7 +5,7 @@ import type {SpendingReport} from './Spending'
 import './cashSankey.css'
 
 type Props = {
-  report:SpendingReport
+  report:Pick<SpendingReport,'transactions'|'budget_buckets'|'net_minor'>
   period:string
   money:(amount:number)=>string
   drill:(ids:number[],label:string)=>void
@@ -23,7 +23,7 @@ function layout(items:Stream[], total:number, incoming:boolean) {
   return {nodes,height:nodes.reduce((h,n)=>h+n.slot,0)}
 }
 
-function ribbon(x:number,y:number,toX:number,toY:number,w:number) {
+export function ribbon(x:number,y:number,toX:number,toY:number,w:number) {
   const mid=(x+toX)/2
   return `M${x} ${y} C${mid} ${y} ${mid} ${toY} ${toX} ${toY}
     v${w} C${mid} ${toY+w} ${mid} ${y+w} ${x} ${y+w} Z`

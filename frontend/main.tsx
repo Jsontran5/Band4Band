@@ -13,6 +13,7 @@ import { groupedAccounts } from './accounts'
 import { Chart, NetWorth, type HistoryPoint } from './Charts'
 import { HomeSpending, SpendingPage, defaultReportFilters, monthLabel, type ReportFilters, type SpendingReport } from './Spending'
 import { AssetSummary } from './AssetSummary'
+import { CashSankey } from './CashSankey'
 import { TransactionReview } from './TransactionReview'
 import { TransferReview } from './TransferReview'
 import { SyncFreshness } from './SyncFreshness'
@@ -45,6 +46,7 @@ type Template = Omit<Entry, 'date' | 'destination_id'> & { name: string }
 type Budget = Category & { limit_minor: number | null; actual_minor: number; previous_actual_minor: number }
 type Point = HistoryPoint
 type Overview = {
+  budget_buckets?: Record<number,string>
   accounts: Account[]; categories: Category[]; budgets: Budget[]; templates: Template[];
   budget_method?:string;
   transactions: Transaction[]; history: Point[]; primary_account_id: number | null;
@@ -183,8 +185,7 @@ function EntryForm({ data, state, save, remove, busy }: {
   </form>
 }
 
-function CashFlow({ data, month, drill }: { data: Overview; month: string; drill: (ids: number[], label: string) => void }) {
-  const [includePending,setIncludePending]=useState(true)
+function overviewFlow(data:Overview,includePending:boolean) {
   const entries=data.transactions.filter(tx=>(data.spending.is_range?tx.date>=data.spending.range_start!&&tx.date<=data.spending.range_end!:tx.date.slice(0,7)===data.spending.month)&&tx.currency==='USD'&&!tx.needs_review&&!tx.transfer_pair_id&&['income','expense','refund'].includes(tx.kind))
   const eligible=entries.filter(tx=>includePending||!tx.pending)
   const pending=entries.filter(tx=>tx.pending)
@@ -193,6 +194,14 @@ function CashFlow({ data, month, drill }: { data: Overview; month: string; drill
   const income=eligible.filter(tx=>tx.kind==='income').reduce((sum,tx)=>sum+tx.amount_minor,0)
   const spending=eligible.filter(tx=>tx.kind!=='income').reduce((sum,tx)=>sum+tx.amount_minor*(tx.kind==='refund'?-1:1),0)
   const total=income-spending
+  return {entries,eligible,pending,pendingIncome,pendingSpending,income,spending,total}
+}
+
+function CashFlow({ flow, month, drill, includePending, setIncludePending }: {
+  flow:ReturnType<typeof overviewFlow>; month:string; drill:(ids:number[],label:string)=>void
+  includePending:boolean; setIncludePending:(value:boolean)=>void
+}) {
+  const {entries,eligible,pending,pendingIncome,pendingSpending,income,spending,total}=flow
   const magnitude=Math.max(income,Math.abs(spending),1)
   return <section className="card cashflow" aria-labelledby="cashflow-title">
     <div className="section-heading"><div><h2 id="cashflow-title">Cash flow</h2><small>{month} · USD</small></div><span className="panel-icon"><Icon name="transactions" /></span></div>
@@ -301,6 +310,7 @@ function App({appLock}:{appLock:LockControls}) {
   const sharedBounds=reportingBounds(reportFilters,month,today())
   const sharedCaption=reportingCaption(reportFilters,month,today())
   const rangeActive=reportFilters.period!=='month'
+  const [overviewPending,setOverviewPending]=useState(true)
   const [overviewReports,setOverviewReports]=useState<{key:string;spending:SpendingReport;cashflow:SpendingReport}>()
   const [periodError,setPeriodError]=useState('')
 
@@ -545,6 +555,7 @@ function App({appLock}:{appLock:LockControls}) {
   const activeMonth = new Date(month + '-02T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
   const ready = data && loadedMonth === mode + scenario + month ? data : undefined
   const overviewView=rangeActive?(ready&&overviewReports?.key===periodKey?{...ready,transactions:overviewReports.cashflow.transactions??[],spending:overviewReports.spending,spending_preview:overviewReports.spending}:undefined):ready
+  const flow=page==='Overview'&&overviewView?overviewFlow(overviewView,overviewPending):undefined
 
   const budgetRows = ready?.budgets.filter(budget => budget.limit_minor !== null).slice(0, 4) ?? []
   const editTransaction = (entry: Transaction) => {
@@ -644,7 +655,7 @@ function App({appLock}:{appLock:LockControls}) {
           <div className="overview-balances">
             <NetWorth unified={unified} workspaceLabel={mode === 'live' ? 'Live' : mode === 'sandbox' ? 'Sandbox' : 'Manual'} key={mode + scenario} accounts={ready.accounts} history={ready.history} mode={synced ? 'sandbox' : 'personal'}
               request={request} money={money} revision={revision} onUpdateSnapshots={() => setPage(synced ? 'Bank sync' : 'Accounts')} onSelectionChange={setChartAccountIds} onStart={() => unified ? void openManual('account') : synced ? setPage('Bank sync') : open({ type: 'account' })} />
-            {overviewView?<CashFlow data={overviewView} month={sharedCaption} drill={(ids,label)=>drillSpending(ids,label,'Overview',rangeActive?overviewView.transactions:undefined)}/>:<p role={periodError?'alert':'status'}>{periodError||'Loading selected reporting period…'}</p>}
+            {overviewView&&flow?<CashFlow flow={flow} includePending={overviewPending} setIncludePending={setOverviewPending} month={sharedCaption} drill={(ids,label)=>drillSpending(ids,label,'Overview',rangeActive?overviewView.transactions:undefined)}/>:<p role={periodError?'alert':'status'}>{periodError||'Loading selected reporting period…'}</p>}
           </div>
           <div className="overview-activity">
             {overviewView&&<HomeSpending report={overviewView.spending_preview??overviewView.spending} money={money} drill={(ids,label)=>drillSpending(ids,label,'Overview',rangeActive?overviewView.transactions:undefined)} changeMonth={setMonth} openSpending={()=>setPage('Spending')}/>}
@@ -653,6 +664,9 @@ function App({appLock}:{appLock:LockControls}) {
               <TransactionList transactions={(overviewView?.transactions??[]).filter(tx => overviewView?.spending.eligible_ids.includes(tx.id)&&!tx.pending&&tx.kind==='expense').slice(0,5)} edit={editTransaction} empty={overviewView?"No posted purchases in this period.":"Loading selected period…"} />
             </section>
           </div>
+          {flow&&overviewView&&<CashSankey money={money} period={sharedCaption+(overviewPending?' · Posted + pending':' · Posted only')}
+            report={{transactions:flow.eligible,net_minor:flow.total,budget_buckets:rangeActive?overviewReports?.cashflow.budget_buckets:overviewView.budget_buckets}}
+            drill={(ids,label)=>drillSpending(ids,label,'Overview',rangeActive?overviewView.transactions:undefined)}/>}
           <div className="overview-summary">
             <section className="card overview-budget"><div className="section-heading"><div><h2>Monthly budget progress · posted</h2><small>{activeMonth} · Budgets stay monthly</small></div><button className="secondary small with-icon" onClick={() => setPage('Budgets')}>View budgets <Icon name="right" /></button></div>
               <BudgetRows budgets={budgetRows} edit={editBudget} filter={filterCategory} />

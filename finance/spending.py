@@ -8,6 +8,15 @@ def eligible_spending(tx):
             and tx['kind'] in {'expense', 'refund'})
 
 
+def cash_flow_buckets(db, transactions):
+    """Use the plan's default for assigned categories without explicit settings."""
+    buckets = {}
+    if db.execute("SELECT 1 FROM sqlite_schema WHERE name='budget_categories'").fetchone():
+        buckets = dict(db.execute('SELECT category_id,bucket FROM budget_categories'))
+    return {tx['category_id']: buckets.get(tx['category_id'], 'needs')
+            for tx in transactions if tx.get('category_id') and tx['kind'] != 'income'}
+
+
 def previous_month(month):
     first = date.fromisoformat(month + '-01')
     return (first - timedelta(days=1)).isoformat()[:7] if first > date.min else None

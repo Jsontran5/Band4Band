@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 
 from .db import connect
-from .spending import previous_month, spending_report
+from .spending import cash_flow_buckets, previous_month, spending_report
 
 Month = Annotated[str, Query(pattern=r'^[0-9]{4}-(0[1-9]|1[0-2])$')]
 
@@ -56,14 +56,7 @@ def analytics_router(database, transactions, initialize=lambda: None):
             ids = set(result['eligible_ids'])
             result['transactions'] = [tx for tx in rows if tx['id'] in ids]
             if measure == 'cashflow':
-                # Same category defaults as the plan, without loading funding or changing it.
-                buckets = {}
-                if db.execute("SELECT 1 FROM sqlite_schema WHERE name='budget_categories'").fetchone():
-                    buckets = dict(db.execute('SELECT category_id,bucket FROM budget_categories'))
-                result['budget_buckets'] = {
-                    tx['category_id']: buckets.get(tx['category_id'], 'needs')
-                    for tx in result['transactions'] if tx.get('category_id') and tx['kind'] != 'income'
-                }
+                result['budget_buckets'] = cash_flow_buckets(db, result['transactions'])
             return result
 
     return router

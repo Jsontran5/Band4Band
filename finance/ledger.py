@@ -1,6 +1,6 @@
 from datetime import date
 import sqlite3
-from .spending import previous_month, spending_report
+from .spending import cash_flow_buckets, previous_month, spending_report
 from .transfers import project_transfers
 from .transaction_flow import project_flow
 
@@ -125,6 +125,7 @@ def overview(db: sqlite3.Connection, day: date, month: str):
     from .budgeting import overview_budgets
     budgets,method=overview_budgets(db,False,month,budgets)
     return {**totals(accounts), "accounts": accounts, "categories": categories, "budgets": budgets,"budget_method":method,
+            "budget_buckets": cash_flow_buckets(db, transactions),
             "spending": spending_report(transactions, previous_transactions, month, day),
             "spending_preview": spending_report(transactions, previous_transactions, month, day, status='all'),
             "transactions": transactions, "history": history, "income_minor": income,

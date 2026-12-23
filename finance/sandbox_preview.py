@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from .db import connect
 from .transaction_flow import project_flow
 from .ledger import monthly_activity, totals
-from .spending import previous_month, spending_report
+from .spending import cash_flow_buckets, previous_month, spending_report
 from .analytics import analytics_router
 from .balance_history import account_observations, banking_estimates, snapshot_history
 from .review import initialize_review, upgrade_rule_direction, mark, review_router
@@ -201,6 +201,7 @@ def preview_overview(db, month):
     budgets,method=overview_budgets(db,True,month,[{**c,'limit_minor':limits.get(c['id']),'actual_minor':actual.get(c['id'],0),'previous_actual_minor':previous_actual.get(c['id'],0)} for c in categories if c['kind']=='expense'])
     return {
         **totals(accounts), "accounts": accounts, "transactions": transactions, "categories": categories,
+        "budget_buckets": cash_flow_buckets(db, transactions),
         "spending": spending_report(transactions, previous_transactions, month, date.today()),
             "spending_preview": spending_report(transactions, previous_transactions, month, date.today(), status='all'),
         "budgets":budgets,"budget_method":method,

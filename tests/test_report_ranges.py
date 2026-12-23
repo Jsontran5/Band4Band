@@ -94,6 +94,7 @@ class RangeReports(TestCase):
                 with connect(database, write=True) as db:
                     db.execute("INSERT OR REPLACE INTO budget_categories(category_id,group_name,bucket) VALUES (?,'Travel','wants')", (category,))
                 self.assertEqual(client.get(url+'&measure=cashflow').json()['budget_buckets'], {str(category):'wants'})
+                self.assertEqual(client.get('/api/overview?month=2024-03').json()['budget_buckets'], {str(category):'wants'})
                 all_time=client.get(f'/api/analytics?month=2024-03&all_time=true&category={category}').json()
                 self.assertEqual(all_time['net_minor'],2400)
                 self.assertIsNone(all_time['previous_minor'])
