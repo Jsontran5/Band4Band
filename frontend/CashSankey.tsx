@@ -108,7 +108,7 @@ export function CashSankey({report,period,money,drill}:Props) {
       })}</div>}
       <details><summary>How to read this chart</summary>
         <p>Width and percentages show each share of total flow on its side. Refunds reduce purchases in the same category. Any excess appears on the left. Fully offset categories have no ribbon.</p>
-        <p>Surplus and shortfall show the difference for these filters. They don’t identify an actual savings deposit or withdrawal. Select either to review all contributing transactions. Transfers and investment activity are excluded.</p>
+        <p>Spending beyond income shows how much net spending exceeded income for the selected dates and filters. Surplus shows how much income was left over. Neither tells you where the difference came from or went. Select either to review all contributing transactions. Transfers and investment activity are excluded.</p>
       </details>
     </div>
   </section>

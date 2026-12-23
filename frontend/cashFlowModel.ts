@@ -44,6 +44,6 @@ export function cashFlowModel(rows:Row[], buckets:Record<number,string>, expande
   const net = incoming-outgoing
   const ids = rows.map(row=>row.id)
   if (net>0) destinations.push({name:'Surplus',tone:'surplus',amount:net,ids})
-  if (net<0) sources.push({name:'Shortfall',tone:'shortfall',amount:-net,ids})
+  if (net<0) sources.push({name:'Spending beyond income',tone:'shortfall',amount:-net,ids})
   return {sources,destinations,total:Math.max(incoming,outgoing),net,toggles}
 }

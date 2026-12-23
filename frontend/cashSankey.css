@@ -33,6 +33,7 @@
 .flow-label.destination i {left:-3px}
 .flow-label span,.flow-label strong,.flow-label small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .flow-label span {font-size:.86rem;font-weight:600}
+.flow-label[data-flow=shortfall] span {white-space:normal;text-wrap:balance;display:block}
 .flow-label strong {font-size:1.05rem;font-variant-numeric:tabular-nums}
 .flow-label small {color:var(--muted);font-size:.7rem}
 .cash-sankey .flow-label:is(:hover,:focus-visible) {background:var(--active)}
