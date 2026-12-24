@@ -1,7 +1,6 @@
 """Disposable date-range browser fixture; provider access is disabled."""
 from pathlib import Path
 import sys
-from tempfile import TemporaryDirectory
 from datetime import date,timedelta
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -33,5 +32,5 @@ def seed(database):
 
 if __name__=='__main__':
     preview.seed=seed
-    with TemporaryDirectory(prefix='range-preview-',dir=ROOT/'data') as folder:
+    with preview.ui_workspace('range-preview-') as folder:
         preview.serve(preview.free_port(),folder)

@@ -6,13 +6,13 @@ from pathlib import Path
 import socket
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 import time
 import urllib.request
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-OUTPUT=ROOT/'data/ui-qa'
+
+from tests.ui_workspace import screenshot_directory, ui_workspace
 
 def serve(database,port):
     import os
@@ -38,9 +38,9 @@ def run():
     from finance.api import create_app
     from finance.db import connect
     from finance.multi_bank import map_accounts
-    OUTPUT.mkdir(exist_ok=True)
-    with TemporaryDirectory(prefix='finance-production-ui-') as folder:
-        folder=Path(folder);database=folder/'data/finance.db';server=chrome=ws=None
+    with ui_workspace('finance-production-ui-') as folder:
+        output = screenshot_directory(folder)
+        database=folder/'data/finance.db';server=chrome=ws=None
         with patch.dict('os.environ',{'APP_ENV':'production','PLAID_LIVE_ENABLED':'false'}):
             with TestClient(create_app(database),base_url='http://127.0.0.1',headers={'x-finance-request':'1'}) as client:
                 loan=client.post('/api/accounts',json={'name':'Manual Nelnet student loan with a long display name','kind':'loan','debt_subtype':'student','opening_balance_minor':2500000,'date':date.today().isoformat()})
@@ -103,7 +103,7 @@ def run():
                 time.sleep(.15)
                 assert js('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),name
                 assert js("[...document.querySelectorAll('dialog[open]')].every(e=>e.scrollWidth<=e.clientWidth+1)"),name
-                (OUTPUT/(name+'.png')).write_bytes(base64.b64decode(cdp('Page.captureScreenshot',{'format':'png','captureBeyondViewport':False})['data']))
+                (output/(name+'.png')).write_bytes(base64.b64decode(cdp('Page.captureScreenshot',{'format':'png','captureBeyondViewport':False})['data']))
             cdp('Page.enable');cdp('Page.navigate',{'url':url});ready("document.querySelector('[data-workspace=all-accounts]') && document.querySelector('.hero-value')")
             assert not js("Boolean(document.querySelector('[aria-label=\"Workspace\"],[aria-label=\"Sandbox scenario\"]'))")
             nav('Accounts');click('button','Add manual account');ready("document.querySelector('.editor-inspector[open] input[name=name]')")

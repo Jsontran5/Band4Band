@@ -2,7 +2,6 @@
 import json
 from pathlib import Path
 import sys
-from tempfile import TemporaryDirectory
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
@@ -62,5 +61,5 @@ def seed(database):
 
 if __name__=='__main__':
     preview.seed=seed
-    with TemporaryDirectory(prefix='grouped-investments-',dir=ROOT/'data') as folder:
+    with preview.ui_workspace('grouped-investments-') as folder:
         preview.serve(preview.free_port(),folder)

@@ -14,13 +14,13 @@ import socket
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-OUTPUT = ROOT / 'data/ui-qa'
+
+from tests.ui_workspace import screenshot_directory, ui_workspace
 
 
 def serve(database, port):
@@ -47,9 +47,8 @@ def fingerprint(path):
 
 def run(live=False):
     import websocket
-    OUTPUT.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='finance-scenarios-ui-') as temporary:
-        folder = Path(temporary)
+    with ui_workspace('finance-scenarios-ui-') as folder:
+        output = screenshot_directory(folder)
         database = folder / 'data/finance.db'
         database.parent.mkdir()
         for suffix in ['.db', '.plaid-sandbox.db', '.plaid-investments-sandbox.db']:
@@ -133,7 +132,7 @@ def run(live=False):
                 time.sleep(.2)
                 assert js('document.documentElement.scrollWidth <= innerWidth'), name
                 data = cdp('Page.captureScreenshot', {'format': 'png', 'captureBeyondViewport': False})
-                (OUTPUT / (name + '.png')).write_bytes(base64.b64decode(data['data']))
+                (output / (name + '.png')).write_bytes(base64.b64decode(data['data']))
 
             cdp('Page.enable'); cdp('Page.navigate', {'url': url})
             ready("document.querySelector('select[aria-label=\"Sandbox scenario\"]')")

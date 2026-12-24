@@ -2,7 +2,6 @@
 from datetime import date
 from pathlib import Path
 import sys
-from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -49,5 +48,5 @@ def seed(database):
 
 if __name__ == '__main__':
     preview.seed = seed
-    with TemporaryDirectory(prefix='pending-preview-', dir=ROOT / 'data') as folder:
+    with preview.ui_workspace('pending-preview-') as folder:
         preview.serve(preview.free_port(), folder)

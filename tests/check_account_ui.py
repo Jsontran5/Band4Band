@@ -1,7 +1,7 @@
 """Opt-in Chrome visual checks against an isolated copy of the Sandbox dataset.
 
 Run with a Python installation containing websocket-client after npm run build.
-Screenshots go to ignored data/ui-qa; no provider requests are made.
+Screenshots are temporary by default. No provider requests are made.
 """
 import base64
 from calendar import monthrange
@@ -12,14 +12,16 @@ from pathlib import Path
 import socket
 import sqlite3
 import subprocess
-import tempfile
+import sys
 import time
 import urllib.request
 
 import websocket
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / 'data' / 'ui-qa'
+sys.path.insert(0, str(ROOT))
+
+from tests.ui_workspace import screenshot_directory, ui_workspace
 CHROME = Path(r'C:\Program Files\Google\Chrome\Application\chrome.exe')
 
 
@@ -43,9 +45,8 @@ def wait_for(predicate, label):
 
 
 def run():
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='finance-ui-') as temporary:
-        folder = Path(temporary)
+    with ui_workspace('finance-ui-') as folder:
+        output = screenshot_directory(folder)
         database = folder / 'data' / 'finance.db'
         database.parent.mkdir()
         for suffix in ('.db', '.plaid-sandbox.db'):
@@ -124,7 +125,7 @@ def run():
                 time.sleep(.15)
                 assert js('document.documentElement.scrollWidth <= innerWidth'), 'Horizontal overflow: ' + name
                 image = cdp('Page.captureScreenshot', {'format': 'png', 'captureBeyondViewport': False})
-                (OUTPUT / (name + '.png')).write_bytes(base64.b64decode(image['data']))
+                (output / (name + '.png')).write_bytes(base64.b64decode(image['data']))
 
             def change(selector, value):
                 if selector.startswith('input'):
@@ -538,7 +539,6 @@ def run():
             print('Investment holdings/activity, account/security/type filters, both paginated lists, value history and bounded provider details verified in both themes at desktop/narrow widths.')
             print('Debt cards/student loans, bounded source details, manual Nelnet creation/edit/cancel/reload and unchanged balance verified in both themes at desktop/narrow widths.')
             print('Selection persistence, account search, spending drilldowns, refund-only charts, empty states and Personal isolation verified.')
-            print('Screenshots:', OUTPUT)
         finally:
             if ws:
                 ws.close()
@@ -549,6 +549,7 @@ def run():
                         process.wait(timeout=8)
                     except subprocess.TimeoutExpired:
                         process.kill()
+                        process.wait(timeout=8)
 
 
 if __name__ == '__main__':

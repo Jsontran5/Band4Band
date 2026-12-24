@@ -133,3 +133,5 @@ Install the development dependencies and run the tests:
 ```
 
 On macOS, replace `& .\.venv\Scripts\python.exe` with `.venv/bin/python` in the test commands.
+
+The Chrome UI checks and synthetic previews use a separate system temporary folder per run. Exiting normally, failing a check, or stopping a preview with Ctrl+C removes its temporary files. To keep Chrome screenshots for review, set `FINANCE_QA_SCREENSHOTS` to a private folder outside the repository for that run. Only the images go into a new subfolder there.

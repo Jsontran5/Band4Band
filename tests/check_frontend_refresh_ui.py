@@ -9,14 +9,15 @@ from pathlib import Path
 import socket
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 import time
 import urllib.request
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-OUTPUT = ROOT / 'data/ui-qa/frontend-refresh'
+
+from tests.ui_workspace import screenshot_directory, ui_workspace
+
 SCRIPT = Path(__file__).resolve()
 
 
@@ -190,12 +191,12 @@ def browser_check(folder):
             wait_for(discover, 'Chrome')
             browser = websocket.create_connection(targets[0]['webSocketDebuggerUrl'], timeout=20)
             try:
-                exercise(browser, url)
+                exercise(browser, url, screenshot_directory(folder))
             finally:
                 browser.close()
 
 
-def exercise(browser, url):
+def exercise(browser, url, output):
     command_id = 0
     runtime_errors = []
 
@@ -255,7 +256,7 @@ def exercise(browser, url):
         """))
         assert js("[...document.querySelectorAll('dialog[open]')].every(el => el.scrollWidth <= el.clientWidth + 1)"), name
         data = cdp('Page.captureScreenshot', format='png', captureBeyondViewport=False)['data']
-        (OUTPUT / (name + '.png')).write_bytes(base64.b64decode(data))
+        (output / (name + '.png')).write_bytes(base64.b64decode(data))
 
     selectors = {
         'Overview': '.hero .chart',
@@ -274,7 +275,6 @@ def exercise(browser, url):
     ready("document.querySelector('.hero .chart')")
     assert js("document.fonts.load('520 16px Figtree').then(fonts => fonts.length > 0)")
     assert js("getComputedStyle(document.querySelector('h1')).fontFamily.startsWith('Figtree')")
-    OUTPUT.mkdir(parents=True, exist_ok=True)
 
     for width in (1440, 1101, 1024, 768, 390, 320):
         cdp('Emulation.setDeviceMetricsOverride', width=width, height=1000 if width > 850 else 844, deviceScaleFactor=1, mobile=False)
@@ -575,9 +575,8 @@ if __name__ == '__main__':
     if args.serve:
         serve(args.serve, args.folder)
     else:
-        (ROOT / 'data').mkdir(exist_ok=True)
-        with TemporaryDirectory(prefix='frontend-refresh-', dir=ROOT / 'data') as temporary:
+        with ui_workspace('frontend-refresh-') as folder:
             if args.preview:
-                serve(free_port(), temporary)
+                serve(free_port(), folder)
             else:
-                browser_check(temporary)
+                browser_check(folder)

@@ -1,8 +1,10 @@
 """Synthetic budget overview browser QA; no saved financial databases or providers."""
-import base64,json,os,socket,subprocess,sys,tempfile,time,urllib.request
+import base64,json,os,socket,subprocess,sys,time,urllib.request
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+
+from tests.ui_workspace import screenshot_directory, ui_workspace
 
 def freeport():
     with socket.socket() as s:s.bind(('127.0.0.1',0));return s.getsockname()[1]
@@ -20,9 +22,9 @@ def run():
     from fastapi.testclient import TestClient
     from finance.api import create_app
     os.environ.update(APP_ENV='development',APP_STARTUP_ENABLED='false')
-    output=ROOT/'data/ui-qa';output.mkdir(parents=True,exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='finance-budget-overview-') as tmp:
-        database=Path(tmp)/'data/finance.db'
+    with ui_workspace('finance-budget-overview-') as folder:
+        output = screenshot_directory(folder)
+        database=folder/'data/finance.db'
         with TestClient(create_app(database),base_url='http://127.0.0.1',headers={'x-finance-request':'1'}) as c:
             from datetime import date
             today=date.today().isoformat();month=today[:7]
@@ -63,7 +65,7 @@ def run():
                     time.sleep(.1)
                 raise AssertionError('Browser condition timed out')
             wait(lambda:urllib.request.urlopen(url).status==200)
-            chrome=subprocess.Popen([r'C:\Program Files\Google\Chrome\Application\chrome.exe','--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-allow-origins=*',f'--remote-debugging-port={cp}',f'--user-data-dir={Path(tmp)/"chrome"}','about:blank'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW)
+            chrome=subprocess.Popen([r'C:\Program Files\Google\Chrome\Application\chrome.exe','--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-allow-origins=*',f'--remote-debugging-port={cp}',f'--user-data-dir={folder/"chrome"}','about:blank'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW)
             targets=[]
             def discover():
                 targets.extend(json.load(urllib.request.urlopen(f'http://127.0.0.1:{cp}/json/list')));return bool(targets)
