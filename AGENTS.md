@@ -9,3 +9,7 @@
 
 - Before using ui-sdk, follow the ui-sdk skill if installed and read `node_modules/@ui-sdk/react/docs/llms.txt`.
 - Before building a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading and read the adjacent `rendering.md`.
+
+## Personal financial analysis
+
+When the owner requests analysis of their finances, read `financial_advisor/ADVISOR.md` and use its read-only CLI. Use `brief` for personalized planning and the narrower reports for specific questions. Never access personal data for ordinary coding or tests. Never stage or publish personal profiles or report output.
