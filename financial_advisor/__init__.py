@@ -14,7 +14,7 @@ from finance.spending import spending_report
 
 ROOT = Path(__file__).resolve().parents[1]
 DATABASE = ROOT / "data/finance.plaid-live.db"
-PROFILE = ROOT / "context_docs/financial_advisor/PROFILE.md"
+PROFILE = ROOT / "financial_advisor/PROFILE.md"
 
 TABLES = frozenset("""
     accounts connection_accounts manual_debt_mirror liability_details

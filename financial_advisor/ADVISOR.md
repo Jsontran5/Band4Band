@@ -40,7 +40,9 @@ Replace `snapshot` with one of the arguments below. Dates are examples.
 
 ## Private profile and freshness
 
-The optional local file `context_docs/financial_advisor/PROFILE.md` holds dated household, pay, benefits, account terms and goals. It is protected by the repository's context-folder exclusions. Keep it on the owner's computer. Only `brief` appends it. A fresh clone does not include it. Use the profile for background, never as a second ledger.
+For a new profile, copy [PROFILE.example.md](PROFILE.example.md) to `PROFILE.md` in this folder. Replace the fictional details in the copy only. Keep any existing profile. The example is public and the toolkit never loads it as a fallback.
+
+Git ignores `financial_advisor/PROFILE.md`. Keep the exact filename, never force-add it, and do not put credentials or account numbers in it. Only `brief` appends this optional file. The report is visible to the agent running the command. A fresh clone does not include private notes. Use the profile for background, never as a second ledger.
 
 Run the command again for a new question or after an app refresh. The local combined ledger already mirrors included manual accounts. Never combine it with a second database or add holdings to account balances. Distinguish provider fetch dates from transaction dates. Identify missing accounts, unpriced assets, incomplete periods, uncategorized activity and older manual loan balances. A zero recorded balance does not prove a lender closed the account. Verify inconsistent loan fields before recommending a payment.
 

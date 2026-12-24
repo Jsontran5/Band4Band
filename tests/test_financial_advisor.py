@@ -87,6 +87,14 @@ class AdvisorTests(TestCase):
         self.assertIn("Net worth $465.00", self.render("brief"))
         self.assertEqual(profile.read_text(), "Private test goal")
 
+    def test_example_is_never_used_as_personal_data(self):
+        self.assertEqual(cli.PROFILE, Path(cli.__file__).resolve().with_name("PROFILE.md"))
+        example = self.path.with_suffix(".example.md")
+        example.write_text("Fictional goal", encoding="utf-8")
+        output = self.render("brief")
+        self.assertIn("No private profile provided", output)
+        self.assertNotIn("Fictional goal", output)
+
     def test_spending_and_goal(self):
         summary = self.render("spending", "--quarter", "2025-Q1", "--goal", "80")
         self.assertIn("Net spending $30.00 | Cash flow $70.00", summary)
