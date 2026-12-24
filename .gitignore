@@ -10,7 +10,8 @@ context_folder/
 .env
 .env.*
 !.env.example
-/financial_advisor/PROFILE.md
+/financial_advisor/PROFILE*.md*
+!/financial_advisor/PROFILE.example.md
 *.db
 *.db-*
 *.finance-backup.zip
