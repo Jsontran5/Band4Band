@@ -12,4 +12,4 @@
 
 ## Personal financial analysis
 
-When the owner requests analysis of their finances, read `financial_advisor/ADVISOR.md` and use its read-only CLI. Use `brief` for personalized planning and the narrower reports for specific questions. Never access personal data for ordinary coding or tests. Never stage or publish personal profiles or report output.
+For personal financial questions or profile maintenance, follow `.agents/skills/advisor/SKILL.md` and `financial_advisor/ADVISOR.md`. Keep the database read-only. Only explicit profile edits or confirmed proposals permit the toolkit to save private notes and history. Never access personal data for ordinary coding or tests. Never stage or publish profiles, history or report output.
