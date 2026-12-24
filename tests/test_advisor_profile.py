@@ -117,3 +117,11 @@ class ProfileTests(TestCase):
         self.assertIn("service (changed)", flags)
         self.assertIn("prior median", flags)
         self.assertNotIn("hidden", flags)
+
+    def test_payroll_split_between_accounts_is_one_pay_period(self):
+        payroll = dict(currency="USD", kind="income", category_name="Paycheck", pending=False, needs_review=False)
+        rows = [dict(payroll, date=stamp, amount_minor=value) for stamp, value in
+                [("2025-02-01", 10000), ("2025-02-15", 10000), ("2025-03-01", 500), ("2025-03-02", 9500)]]
+        flags = "\n".join(ledger_review("", [], rows, self.today))
+        self.assertNotIn("prior median", flags)
+        self.assertNotIn("too few", flags)

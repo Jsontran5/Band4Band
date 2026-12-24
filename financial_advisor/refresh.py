@@ -1,7 +1,7 @@
 """Compare the saved ledger to reviewed context without changing either."""
 from collections import Counter, defaultdict
-from datetime import timedelta
-from statistics import median_low
+from datetime import date, timedelta
+from statistics import median
 import re
 
 from . import label, money
@@ -59,13 +59,20 @@ def ledger_review(profile, accounts, rows, today):
                 costs[key][month] += row["amount_minor"] * (-1 if row["kind"] == "refund" else 1)
 
     lines.append("Possible changes only. Check partial coverage, reimbursements and one-offs.")
-    for name, deposits in checks.items():
-        deposits.sort()
+    for name, entries in checks.items():
+        # Split payroll can reach different accounts on adjacent banking days.
+        deposits = []
+        for stamp, amount in sorted(entries):
+            day = date.fromisoformat(stamp)
+            if deposits and (day - deposits[-1][0]).days <= 1:
+                deposits[-1][1] += amount
+            else:
+                deposits.append([day, amount])
         recent = deposits[-1]
         if len(deposits) < 3:
             lines.append(f"- {label(name)}: too few labeled deposits to establish a trend.")
         else:
-            prior = median_low([value for _, value in deposits[-4:-1]])
+            prior = round(median([value for _, value in deposits[-4:-1]]))
             if prior > 0 and abs(recent[1]-prior)*10 >= prior:
                 lines.append(f"- {label(name)}: {money(recent[1])} on {recent[0]} vs prior median "
                              f"{money(prior)}. Verify pay frequency and deductions before inferring salary.")
