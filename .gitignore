@@ -21,4 +21,11 @@ context_folder/
 *.pem
 *.key
 .agents/
+!/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/advisor/
+/.agents/skills/advisor/*
+!/.agents/skills/advisor/SKILL.md
 skills-lock.json

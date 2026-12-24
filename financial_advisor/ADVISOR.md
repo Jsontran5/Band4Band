@@ -4,7 +4,14 @@ Use this guide for personal financial analysis when the owner asks. For developm
 
 ## How to ask
 
-Open the repository in Codex, Claude Code or Antigravity. If your agent does not automatically load repository instructions, start with this prompt.
+Open the local repository and put your question after the advisor skill name.
+
+| Agent | Example |
+| --- | --- |
+| Codex | `$advisor Can I save an extra $500 next month?` |
+| Claude Code or Antigravity | `/advisor Can I save an extra $500 next month?` |
+
+If your agent does not automatically load repository instructions, start with this prompt.
 
 > Read financial_advisor/ADVISOR.md and use its read-only commands. Compare my last completed quarter with the one before it. Explain where spending changed and show a realistic way to cut $500 next month.
 
