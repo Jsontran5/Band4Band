@@ -95,6 +95,19 @@ class AdvisorTests(TestCase):
         self.assertIn("No private profile provided", output)
         self.assertNotIn("Fictional goal", output)
 
+    def test_refresh_proposes_without_saving(self):
+        directory = self.path.parent
+        profile = directory / "PROFILE.md"
+        profile.write_text("# Test\n\n## Goals\n\nOld goal", encoding="utf-8")
+        before = {p.name: p.read_bytes() for p in directory.iterdir()}
+        out = StringIO()
+        with patch.object(cli, "DATABASE", self.path), patch.object(cli, "PROFILE", profile), \
+                patch("sys.argv", ["advisor", "refresh"]), redirect_stdout(out):
+            cli.main()
+        self.assertIn("Account list revision", out.getvalue())
+        self.assertIn("Old goal", out.getvalue())
+        self.assertEqual(before, {p.name: p.read_bytes() for p in directory.iterdir()})
+
     def test_spending_and_goal(self):
         summary = self.render("spending", "--quarter", "2025-Q1", "--goal", "80")
         self.assertIn("Net spending $30.00 | Cash flow $70.00", summary)
