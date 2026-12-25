@@ -174,37 +174,38 @@ export function NetWorth({ accounts, history, mode, request, money, onStart, onS
         <div><span>Total liabilities</span><strong className="numeric">{excluded !== null && complete ? money(liabilities) : '—'}</strong></div>
       </div>
     </div>
-    <div className="hero-controls"><div className="segmented net-worth-modes" aria-label="Balance chart measure">{[['net', 'Net worth'], ['assets', 'Assets'], ['debt', 'Debt']].map(([value, label]) => <button key={value} aria-pressed={chartMode === value} onClick={() => setChartMode(value)}>{label}</button>)}</div>
-    {error && <p className="notice" role="alert">{error}{excluded === null && <button className="secondary small" onClick={() => setAttempt(value => value + 1)}>Retry</button>}</p>}
-    {eligible.length > 0 && excluded !== null && <div className="account-picker"><Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-      <PopoverTrigger className="account-picker-trigger">Accounts · {selected.length} of {eligible.length}<Icon name="chevronDown" /></PopoverTrigger>
-      <PopoverContent className="account-options" align="start" sideOffset={8} initialFocus='input[type="search"]'>
-        <PopoverTitle>Chart accounts</PopoverTitle>
-        <div className="picker-toolbar"><input type="search" aria-label="Search chart accounts" placeholder="Find an account" value={search} onChange={event => setSearch(event.target.value)} />
-          <button className="secondary small" disabled={busy} onClick={() => void saveSelection([])}>Select all</button>
-          <button className="secondary small" disabled={busy} onClick={() => void saveSelection(eligible.map(account => account.id))}>Clear</button></div>
-        <div className="picker-scroll">
-        {groupedAccounts(eligible).map(group => {
-          const visible = group.accounts.filter(account => (account.name + ' ' + (account.institution_name ?? '')).toLowerCase().includes(search.toLowerCase()))
-          if (!visible.length) return null
-          const ids = group.accounts.map(account => account.id)
-          const count = group.accounts.filter(account => !excluded.includes(account.id)).length
-          return <fieldset key={group.name} className="picker-group">
-            <legend><label className="checkbox"><input type="checkbox" disabled={busy} checked={count === ids.length}
-              ref={input => { if (input) input.indeterminate = count > 0 && count < ids.length }}
-              onChange={event => void saveSelection(event.target.checked ? excluded.filter(id => !ids.includes(id)) : excluded.concat(ids.filter(id => !excluded.includes(id))))} />
-              {group.name} <span className="subtle">{count}/{ids.length}</span></label></legend>
-            {visible.map(account => <label className="checkbox" key={account.id}>
-              <input type="checkbox" checked={!excluded.includes(account.id)} disabled={busy} onChange={event =>
-                void saveSelection(event.target.checked ? excluded.filter(id => id !== account.id) : [...excluded, account.id])} />{account.name}{account.institution_name && ` / ${account.institution_name}`}
-            </label>)}
-          </fieldset>
-        })}
-        {!eligible.some(account => (account.name + ' ' + (account.institution_name ?? '')).toLowerCase().includes(search.toLowerCase())) && <p className="muted">No matching accounts.</p>}
-        </div>
-        <PopoverClose className="secondary small picker-done">Done</PopoverClose>
-      </PopoverContent>
-    </Popover></div>}
+    <div className="hero-controls">
+      <div className="segmented net-worth-modes" aria-label="Balance chart measure">{[['net', 'Net worth'], ['assets', 'Assets'], ['debt', 'Debt']].map(([value, label]) => <button key={value} aria-pressed={chartMode === value} onClick={() => setChartMode(value)}>{label}</button>)}</div>
+      {error && <p className="notice" role="alert">{error}{excluded === null && <button className="secondary small" onClick={() => setAttempt(value => value + 1)}>Retry</button>}</p>}
+      {eligible.length > 0 && excluded !== null && <div className="account-picker"><Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+        <PopoverTrigger className="account-picker-trigger">Accounts · {selected.length} of {eligible.length}<Icon name="chevronDown" /></PopoverTrigger>
+        <PopoverContent className="account-options" align="start" sideOffset={8} initialFocus='input[type="search"]'>
+          <PopoverTitle>Chart accounts</PopoverTitle>
+          <div className="picker-toolbar"><input type="search" aria-label="Search chart accounts" placeholder="Find an account" value={search} onChange={event => setSearch(event.target.value)} />
+            <button className="secondary small" disabled={busy} onClick={() => void saveSelection([])}>Select all</button>
+            <button className="secondary small" disabled={busy} onClick={() => void saveSelection(eligible.map(account => account.id))}>Clear</button></div>
+          <div className="picker-scroll">
+          {groupedAccounts(eligible).map(group => {
+            const visible = group.accounts.filter(account => (account.name + ' ' + (account.institution_name ?? '')).toLowerCase().includes(search.toLowerCase()))
+            if (!visible.length) return null
+            const ids = group.accounts.map(account => account.id)
+            const count = group.accounts.filter(account => !excluded.includes(account.id)).length
+            return <fieldset key={group.name} className="picker-group">
+              <legend><label className="checkbox"><input type="checkbox" disabled={busy} checked={count === ids.length}
+                ref={input => { if (input) input.indeterminate = count > 0 && count < ids.length }}
+                onChange={event => void saveSelection(event.target.checked ? excluded.filter(id => !ids.includes(id)) : excluded.concat(ids.filter(id => !excluded.includes(id))))} />
+                {group.name} <span className="subtle">{count}/{ids.length}</span></label></legend>
+              {visible.map(account => <label className="checkbox" key={account.id}>
+                <input type="checkbox" checked={!excluded.includes(account.id)} disabled={busy} onChange={event =>
+                  void saveSelection(event.target.checked ? excluded.filter(id => id !== account.id) : [...excluded, account.id])} />{account.name}{account.institution_name && ` / ${account.institution_name}`}
+              </label>)}
+            </fieldset>
+          })}
+          {!eligible.some(account => (account.name + ' ' + (account.institution_name ?? '')).toLowerCase().includes(search.toLowerCase())) && <p className="muted">No matching accounts.</p>}
+          </div>
+          <PopoverClose className="secondary small picker-done">Done</PopoverClose>
+        </PopoverContent>
+      </Popover></div>}
       {excluded !== null && selected.length > 0 && <div className="net-worth-period"><ReportingPeriod scope="net-worth" value={historyPeriod} month={historyMonth} today={today} onChange={(value,month)=>{setHistoryPeriod(value);setHistoryMonth(month)}}/></div>}
     </div>
     {excluded === null && !error && <p className="muted">Loading chart selection…</p>}

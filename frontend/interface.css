@@ -59,7 +59,7 @@ main:focus { outline: none; }
 .cashflow-bars > .cashflow-drill { display: grid; justify-content: stretch; gap: 8px; margin: 0; }
 .cashflow-bars > .cashflow-drill > div { display: flex; justify-content: space-between; gap: 8px; font-size: .9375rem; }
 .single-observation .chart { height: 110px; }
-.history-switch { margin-top: 20px; width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.history-switch { width: fit-content; max-width: 100%; flex-wrap: wrap; }
 .history-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; color: var(--muted); font-size: .73rem; margin: 14px 0; }
 .snapshot-line-sample, .estimated-line-sample { width: 28px; border-top: 2px solid var(--accent); }
 .estimated-line-sample { border-top-style: dashed; }
@@ -254,8 +254,17 @@ fieldset { min-width: 0; }
 [data-tone="3"] { --tone: var(--rose); }
 [data-tone="4"] { --tone: var(--amber); }
 [data-tone="5"] { --tone: var(--positive); }
+.row-category::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 6px 2px 0;
+  background: var(--tone);
+  border-radius: 50%;
+}
 .row-category {
-  background: var(--raised); border-radius: 6px;
+  background: transparent;
   max-width: 19ch; white-space: normal; overflow-wrap: anywhere;
 }
 .selectable-ledger-row { grid-template-columns: 24px minmax(0, 1fr); gap: 7px; }
@@ -317,7 +326,7 @@ fieldset { min-width: 0; }
 .account-group.card { margin: 0; padding: 0; overflow: visible; }
 .account-group > .group-summary {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) 30px; gap: 16px;
-  padding: 16px 20px; border-radius: inherit;
+  padding: 16px 20px; border-radius: calc(var(--radius) - 1px);
   background: var(--surface);
 }
 .account-group[open] > .group-summary { border-end-start-radius: 0; border-end-end-radius: 0; border-bottom: 1px solid var(--line); }
@@ -445,7 +454,6 @@ dialog button.primary, dialog button.secondary, dialog button.danger { white-spa
   .desktop-navigation { display: none; }
   .mobile-navigation { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; position: fixed; bottom: 0; left: 0; right: 0; z-index: 30; margin: 0; padding: 6px max(5px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rail-edge); background: var(--chrome); }
   .mobile-navigation button { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; min-height: 48px; padding: 5px 2px; border: 0; font-size: .6875rem; border-radius: 8px; }
-  .mobile-navigation button .glyph { width: 20px; height: 20px; }
   .mobile-navigation button[aria-current] { box-shadow: none; }
   .navigation-sheet[open] { display: block; width: min(500px, calc(100% - 20px)); inset: auto 10px 10px; margin: 0 auto; max-height: calc(100dvh - 35px); }
   .navigation-sheet nav { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; }
@@ -473,7 +481,6 @@ dialog button.primary, dialog button.secondary, dialog button.danger { white-spa
   .card { padding: 16px; border-radius: 16px; }
   .overview-grid, .dashboard-grid, .analytics-grid, .investment-overview { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .hero-value { font-size: 2.4rem; }
-  .hero-header { flex-wrap: wrap; }
   .chart { height: 170px; }
   .cashflow-value { font-size: 2rem; }
   .section-heading { margin-bottom: 18px; gap: 12px; }
@@ -481,7 +488,7 @@ dialog button.primary, dialog button.secondary, dialog button.danger { white-spa
   .home-spend-value { margin-bottom: 15px; }
   .calendar-grid { gap: 4px; }
   .calendar-day { min-height: 47px; border-radius: 7px; }
-  .calendar-day > strong { font-size: .59rem; }
+  .calendar-day > strong { font-size: .6875rem; }
   .ledger-row { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 9px; padding-block: 14px; }
   .row-icon { height: 32px; }
   .row-main strong, .ledger-row .numeric { font-size: .78rem; }
@@ -598,7 +605,7 @@ dialog button.primary, dialog button.secondary, dialog button.danger { white-spa
 .ledger-row .transaction-meta { color: var(--muted); font-size: .76rem; white-space: normal; }
 .transaction-flow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; min-width: 0; color: var(--text); font-size: .8rem; line-height: 1.6; }
 .flow-endpoint { display: inline-flex; align-items: baseline; gap: 7px; min-width: 0; max-width: 100%; }
-.flow-endpoint > b { font-size: .69rem; color: var(--muted);  flex-shrink: 0; font-weight: 600; }
+.flow-endpoint > b { font-size: .69rem; color: var(--muted); flex-shrink: 0; font-weight: 600; }
 .flow-endpoint > span { overflow-wrap: anywhere; }
 .flow-arrow { color: var(--muted); }
 .flow-source { flex-basis: 100%; color: var(--muted); font-size: .7rem; }
