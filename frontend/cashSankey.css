@@ -13,14 +13,14 @@
 .flow-plot g.lit path {fill:currentColor;opacity:.76}
 .flow-plot path {cursor:pointer}
 .flow-hub {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:162px;width:8px;background:var(--text);border-radius:3px;pointer-events:none}
-.cash-sankey [data-flow=income] {--stream:var(--lime)}
-.cash-sankey [data-flow=needs] {--stream:var(--teal)}
-.cash-sankey [data-flow=wants] {--stream:var(--coral)}
-.cash-sankey [data-flow=uncategorized] {--stream:var(--amber)}
-.cash-sankey [data-flow=savings] {--stream:var(--blue)}
-.cash-sankey [data-flow=surplus] {--stream:var(--positive)}
-.cash-sankey [data-flow=shortfall] {--stream:var(--negative)}
-.cash-sankey [data-flow=refund] {--stream:var(--caption)}
+.cash-sankey [data-flow=income] {--stream:#478bf5}
+.cash-sankey [data-flow=needs] {--stream:#7862eb}
+.cash-sankey [data-flow=wants] {--stream:#f09946}
+.cash-sankey [data-flow=uncategorized] {--stream:#8697b4}
+.cash-sankey [data-flow=savings] {--stream:#13a9c6}
+.cash-sankey [data-flow=surplus] {--stream:#17b584}
+.cash-sankey [data-flow=shortfall] {--stream:#ee6773}
+.cash-sankey [data-flow=refund] {--stream:#ba6ecb}
 .cash-sankey button.flow-label {
   display:grid;gap:2px;position:absolute;transform:translateY(-50%);width:var(--edge);min-width:0;
   border:none;box-shadow:none;background:transparent;color:var(--text);font:inherit;cursor:pointer;

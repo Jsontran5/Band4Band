@@ -1,4 +1,3 @@
-import { palette } from './chartPalette'
 import {useChartProbe} from './chartProbe'
 import { CashSankey } from './CashSankey'
 import { useEffect, useId, useState, type ReactNode } from 'react'
@@ -112,6 +111,7 @@ function Breakdown({ title, rows, money, drill, children }: { title: string; row
   </section>
 }
 
+const palette = ['#3a62e7', '#eb745e', '#299c86', '#d68b30', '#55a6e3', '#6b8a54', '#bd6554', '#537392']
 
 function CategoryDonut({ rows, money, drill, income }: { rows: Bucket[]; money: Money; drill: Drill; income: boolean }) {
   const positive = rows.filter(row => row.purchases_minor > 0)

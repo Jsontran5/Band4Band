@@ -1,4 +1,3 @@
-import { palette } from './chartPalette'
 import {useId,useMemo,useState, type CSSProperties} from 'react'
 import {ribbon} from './CashSankey'
 import {ViewSelector} from './ViewSelector'
@@ -10,6 +9,7 @@ type Props = {
   positions:Parameters<typeof portfolioFlow>[1]
   money:(amount:number)=>string
 }
+const palette=['#478bf5','#17b584','#9975f6','#f09946','#13a9c6','#ee6773','#b69a64']
 
 export function PortfolioSankey({accounts,positions,money}:Props) {
   const [view,setView]=useState<'classes'|'holdings'>('classes')

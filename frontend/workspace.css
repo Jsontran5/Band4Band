@@ -29,7 +29,7 @@
 }
 
 .app-bar .brand strong { font-size: 1.125rem; white-space: normal; }
-.app-bar .brand-mark { flex-basis: 32px; height: 32px; border-radius: 8px; background: var(--cream); color: var(--rail); }
+.app-bar .brand-mark { flex-basis: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); }
 .app-bar .brand-mark .glyph { width: 20px; height: 20px; }
 .app-bar .sidebar-footer { padding: 12px 0 0; border-top: 1px solid var(--rail-edge); }
 .app-bar .theme-toggle { gap: 12px; border: 0; padding: 4px 12px; }
@@ -79,10 +79,39 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 .finance-meter-track { position: relative; display: block; width: 100%; height: 6px; overflow: hidden; background: var(--raised); border: 0; border-radius: 2px; }
 .finance-meter-fill { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--meter-fill); border-radius: inherit; }
 .finance-meter[data-over] { --meter-fill: var(--negative); }
-.flow-income .finance-meter { --meter-fill: var(--lime); }
+.flow-income .finance-meter { --meter-fill: var(--positive); }
 
 .overview-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--workspace-gap); }
-.overview-balances .hero { container-type: inline-size; }
+.overview-balances > .hero {
+  --text: #f7faff;
+  --muted: #eef3ff;
+  --line: #5369b3;
+  --surface: #244196;
+  --field: #152d77;
+  --raised: #304fa7;
+  --control-line: #9eafea;
+  --accent: #a9ddff;
+  --accent-ink: #14265a;
+  --active: #3c5ab5;
+  --blue: #8cd7ff;
+  --blue-tint: #304fa7;
+  --positive: #a7ebbf;
+  --negative: #ffb6a4;
+  --notice: #ffdb9c;
+  --notice-bg: #4d3e2c;
+  color-scheme: dark;
+  color: var(--text);
+  container-type: inline-size;
+  background:
+    radial-gradient(ellipse at 92% 10%, #5473fa90, transparent 66%),
+    linear-gradient(135deg, #172f91, #284edb 86%);
+}
+:root[data-theme="dark"] .overview-balances > .hero {
+  --line: #647abb;
+  --surface: #253b79;
+  --field: #192c67;
+  background: linear-gradient(130deg, #1c2d66, #29469a);
+}
 .net-worth-statement {
   display: flex;
   flex-wrap: wrap;
@@ -200,7 +229,6 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 .overview-balances .cashflow-drill { padding: 8px 0; gap: 12px; border: 0; background: none; }
 .overview-balances .cashflow-drill > div { align-items: baseline; }
 .overview-balances .cashflow-drill:hover { background: var(--raised); }
-.cashflow .flow-spending .finance-meter { --meter-fill: var(--coral); }
 .cashflow .metric-note { margin-top: 0; padding-top: 24px; padding-bottom: 8px; border-top: 1px solid var(--line); }
 .cashflow .metric-note summary { color: var(--muted); }
 .cashflow .metric-note summary:hover { color: var(--accent); }
@@ -333,8 +361,11 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
   background: var(--surface);
 }
 .budget-monthly .budget-summary section { border: 0; border-radius: 0; padding: clamp(16px, 2.7vw, 34px); }
-.budget-monthly .budget-summary .budget-ready { background: var(--active); color: var(--accent); }
-.budget-monthly .budget-summary .budget-ready[data-over] { background: var(--danger-bg); color: var(--negative); }
+.budget-monthly .budget-summary .budget-ready { color: #f7faff; background: #2448cc; }
+.budget-monthly .budget-summary .budget-ready[data-over] { background: #502e27; }
+.budget-monthly .budget-summary .budget-ready :is(small, span) { color: #e0eaff; }
+.budget-monthly .budget-summary .budget-ready .glyph { color: #ffd5b8; }
+.budget-monthly .budget-summary .budget-ready .negative { color: #ffc1b3; }
 .budget-monthly .budget-summary .budget-ready strong { font-size: clamp(2rem, 3vw, 3rem); }
 .budget-month-flows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; }
 .budget-month-flows section + section { border-inline-start: 1px solid var(--line); }
@@ -358,12 +389,12 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
   align-items: start;
   gap: var(--workspace-gap);
 }
-.account-directory { display: grid; gap: 12px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.account-directory { display: grid; gap: 12px; padding: 20px; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); }
 .account-directory :is(input, select) { width: 100%; }
 .account-directory h3 { margin-bottom: 3px; font-size: 1.05rem; }
 .account-group > .group-summary:hover { background: var(--raised); }
 .account-groups .account-summary { padding-block: 12px; }
-.account-inspector-value { padding: 16px; background: var(--raised); border: 0; border-radius: var(--radius); }
+.account-inspector-value { padding: 16px; background: var(--active); border: 0; border-radius: var(--radius); }
 
 .portfolio-layout {
   display: grid;
@@ -374,6 +405,7 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 }
 .portfolio-layout .investment-overview { grid-area: portfolio; grid-template-columns: minmax(0, 1.35fr) minmax(180px, 1fr); }
 .portfolio-layout .investment-empty { grid-area: portfolio; }
+.investment-value, .connection-overview { background: var(--active); }
 .investment-sync { grid-area: connection; border: 0; background: var(--raised); }
 .investment-sync .section-heading { flex-wrap: wrap; }
 .investment-records .investment-row:nth-child(even) > summary { background: var(--field); }
@@ -403,7 +435,7 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
   gap: var(--workspace-gap);
 }
 .backup-actions { display: grid; gap: 14px; min-width: 0; }
-.backup-page .backup-create { grid-template-columns: minmax(0, 1fr); }
+.backup-page .backup-create { grid-template-columns: minmax(0, 1fr); background: var(--active); }
 .backup-page .backup-create-controls { display: grid; gap: 10px; }
 .backup-page .backup-create-controls select, .backup-vault input { width: 100%; }
 .backup-create .feature-mark, .backup-row .file-mark {
@@ -533,7 +565,7 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 .calendar-day .pending-marker { font-size: .6rem; }
 .posting-status { margin-inline-start: 8px; font-size: .75rem; white-space: nowrap; }
 .posting-status[data-status="pending"] { color: var(--notice); font-weight: 600; }
-.posting-status[data-status="posted"] { color: var(--caption); }
+.posting-status[data-status="posted"] { color: var(--positive); }
 .budget-pending-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin: .5rem 0; }
 .budget-pending-controls > span { font-size: .8rem; }
 .budget-column-scope { display: block; font-weight: 400; font-size: .72rem; margin-top: .15rem; color: var(--muted); }
