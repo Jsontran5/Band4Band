@@ -30,7 +30,7 @@ export function BankingHistory({ ids, measure, request, money, revision, renderC
   const complete = points.filter(point => point.value_minor !== null)
   const title = measure === 'assets' ? 'Estimated banking assets' : measure === 'debt' ? 'Estimated banking debt' : 'Estimated net banking balance'
   return <section className="banking-history" aria-label="Estimated banking history">
-    <div className="section-heading"><div><small className="eyebrow">BANKING ONLY · ESTIMATED</small><h3>{title}</h3></div><span className="chip">{supported.length} of {ids.length} selected accounts</span></div>
+    <div className="section-heading"><div><small className="eyebrow">Banking only · Estimated</small><h3>{title}</h3></div><span className="chip">{supported.length} of {ids.length} selected accounts</span></div>
     <p className="analytics-note">This chart covers supported banking accounts only. The net worth total above still includes your full account selection. Investments, loans and unsupported accounts are excluded here.</p>
     {error && <p className="notice" role="alert">{error} <button className="secondary small" onClick={() => setAttempt(value => value + 1)}>Retry history</button></p>}
     {!data && !error && <p className="muted" role="status">Calculating saved banking estimates…</p>}

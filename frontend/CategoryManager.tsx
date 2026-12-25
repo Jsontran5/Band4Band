@@ -42,7 +42,7 @@ export function CategoryManager({request,path,close,onChanged,initialSearch='',i
   const targets=data?.categories.filter(c=>c.id!==selected?.id&&c.kind===selected?.kind&&!c.archived)??[]
   const destination=target||targets[0]?.id||0
   return <dialog ref={ref} className="category-manager inspector" aria-label={title} onKeyDown={trapDialogFocus} onCancel={e=>{e.preventDefault();if(!busy)close()}}>
-    <div className="dialog-heading"><div><small className="eyebrow">CATEGORY LIBRARY</small><h2>{title}</h2></div><button className="icon" type="button" aria-label="Close category management" disabled={busy} onClick={close}>×</button></div>
+    <div className="dialog-heading"><div><small className="eyebrow">Category library</small><h2>{title}</h2></div><button className="icon" type="button" aria-label="Close category management" disabled={busy} onClick={close}>×</button></div>
     {error&&<p className="notice" role="alert">{error}<button className="secondary small" onClick={()=>void run(load,'Category list reloaded.',false)}>Reload categories</button></p>}
     {message&&<p role="status" className="notice category-success">{message}</p>}
     {!data&&!error&&<p role="status">Loading categories…</p>}

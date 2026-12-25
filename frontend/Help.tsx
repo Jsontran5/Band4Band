@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Icon } from './icons'
 import type { Page } from './Navigation'
 import { trapDialogFocus } from './dialogFocus'
 
@@ -243,7 +244,7 @@ export function PageHelp({ page }: { page: Page }) {
     return () => trigger.current?.focus()
   }, [open])
   return <>
-    <button ref={trigger} type="button" className="secondary page-help-trigger" aria-label={`Help with ${page}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>ⓘ Help</button>
+    <button ref={trigger} type="button" className="secondary with-icon page-help-trigger" aria-label={`Help with ${page}`} aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="info" />Help</button>
     <HoverHelp page={page} />
     {open && <dialog ref={panel} className="page-help" aria-labelledby={title} onKeyDown={trapDialogFocus} onCancel={event => { event.preventDefault(); setOpen(false) }}>
       <div className="dialog-heading"><h2 id={title}>Help with {page}</h2><button type="button" className="icon" aria-label="Close help" onClick={() => setOpen(false)}>×</button></div>

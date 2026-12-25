@@ -1,4 +1,5 @@
 const paths = {
+  info: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5M12 8h.01',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   connection: 'M8 8H6a4 4 0 0 0 0 8h4m4-8h4a4 4 0 0 1 0 8h-2M8 12h8',
@@ -23,7 +24,7 @@ const paths = {
 
 export function Icon({ name }: { name: keyof typeof paths }) {
   return <svg className="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={paths[name]} />
   </svg>
 }

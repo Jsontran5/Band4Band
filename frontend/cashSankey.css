@@ -5,7 +5,7 @@
 .flow-head,.flow-foot,.flow-titles { justify-content:space-between; }
 .flow-head h2 { margin:0 0 5px; }
 .flow-head small,.flow-caption,.flow-foot { color:var(--muted); font-size:.84rem; }
-.flow-titles { margin:28px 0 6px; text-transform:uppercase; letter-spacing:.11em; font-size:.69rem; font-weight:750; color:var(--muted); }
+.flow-titles { margin:28px 0 6px; font-size:.75rem; font-weight:500; color:var(--muted); }
 .flow-plot { position:relative; --edge:clamp(135px,21%,220px); }
 .flow-plot svg { position:absolute; left:var(--edge); width:calc(100% - 2 * var(--edge)); height:100%; overflow:visible; }
 .flow-plot g { color:var(--stream); transition:opacity .15s; }

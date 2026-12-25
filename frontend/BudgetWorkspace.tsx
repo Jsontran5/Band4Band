@@ -19,7 +19,7 @@ const palette=['#3a62e7','#eb745e','#299c86','#edbb56','#55a6e3','#6b8a54','#bd6
 function Sheet({title,close,children}:{title:string;close:()=>void;children:ReactNode}){
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{const source=document.activeElement as HTMLElement|null;ref.current?.showModal();ref.current?.querySelector<HTMLElement>('input,select,button')?.focus();return()=>source?.focus()},[])
-  return <dialog ref={ref} className="inspector budget-inspector" aria-label={title} onKeyDown={trapDialogFocus} onCancel={e=>{e.preventDefault();close()}}><div className="dialog-heading"><div><small className="eyebrow">BUDGET DETAILS</small><h2>{title}</h2></div><button className="icon" aria-label="Close budget details" onClick={close}>×</button></div>{children}</dialog>
+  return <dialog ref={ref} className="inspector budget-inspector" aria-label={title} onKeyDown={trapDialogFocus} onCancel={e=>{e.preventDefault();close()}}><div className="dialog-heading"><div><small className="eyebrow">Budget details</small><h2>{title}</h2></div><button className="icon" aria-label="Close budget details" onClick={close}>×</button></div>{children}</dialog>
 }
 
 function Donut({rows,total,label,onSelect}:{rows:{key:string;name:string;amount:number}[];total:number;label:string;onSelect?:(key:string)=>void}){
