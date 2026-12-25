@@ -29,7 +29,7 @@
 }
 
 .app-bar .brand strong { font-size: 1.125rem; white-space: normal; }
-.app-bar .brand-mark { flex-basis: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); }
+.app-bar .brand-mark { flex-basis: 32px; height: 32px; border-radius: 8px; background: var(--cream); color: var(--rail); }
 .app-bar .brand-mark .glyph { width: 20px; height: 20px; }
 .app-bar .sidebar-footer { padding: 12px 0 0; border-top: 1px solid var(--rail-edge); }
 .app-bar .theme-toggle { gap: 12px; border: 0; padding: 4px 12px; }
@@ -79,7 +79,7 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 .finance-meter-track { position: relative; display: block; width: 100%; height: 6px; overflow: hidden; background: var(--raised); border: 0; border-radius: 2px; }
 .finance-meter-fill { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--meter-fill); border-radius: inherit; }
 .finance-meter[data-over] { --meter-fill: var(--negative); }
-.flow-income .finance-meter { --meter-fill: var(--positive); }
+.flow-income .finance-meter { --meter-fill: var(--lime); }
 
 .overview-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--workspace-gap); }
 .overview-balances .hero { container-type: inline-size; }
@@ -200,7 +200,7 @@ button.primary:active:not(:disabled), button.secondary:active:not(:disabled), .a
 .overview-balances .cashflow-drill { padding: 8px 0; gap: 12px; border: 0; background: none; }
 .overview-balances .cashflow-drill > div { align-items: baseline; }
 .overview-balances .cashflow-drill:hover { background: var(--raised); }
-.cashflow .flow-spending .finance-meter { --meter-fill: var(--caption); }
+.cashflow .flow-spending .finance-meter { --meter-fill: var(--coral); }
 .cashflow .metric-note { margin-top: 0; padding-top: 24px; padding-bottom: 8px; border-top: 1px solid var(--line); }
 .cashflow .metric-note summary { color: var(--muted); }
 .cashflow .metric-note summary:hover { color: var(--accent); }

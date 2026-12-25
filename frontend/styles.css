@@ -59,7 +59,7 @@ nav button[aria-current] { background: var(--active); color: var(--accent); bord
 .theme-toggle[aria-checked="true"] .switch-track { background: var(--accent); border-color: var(--accent); }
 .theme-toggle[aria-checked="true"] .switch-track::after { left: 14px; background: var(--accent-ink); }
 .local-status { color: var(--muted); font-size: .76rem; padding: 12px 3px 0; }
-.local-status i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--positive); margin-right: 5px; }
+.local-status i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rail-accent); margin-right: 5px; }
 
 main { width: 100%; max-width: 1480px; margin: 0 auto; padding: 31px clamp(17px, 3.1vw, 42px) 40px; min-width: 0; }
 .page-header, .hero-header, .section-heading, .account-heading, .dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
@@ -273,12 +273,12 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .composition-total { display: block; font-size: 1.8rem; letter-spacing: -.04em; margin: 17px 0; }
 .composition-bar { display: flex; height: 9px; gap: 2px; border-radius: 8px; overflow: hidden; margin-bottom: 18px; }
 .composition-bar > span { flex-basis: 0; min-width: 0; }
-.mix-0 { background: var(--blue); }
-.mix-1 { background: var(--accent); }
-.mix-2 { background: #83a9d7; }
-.mix-3 { background: #e9b66f; }
-.mix-4 { background: #83c5d3; }
-.mix-5 { background: #dc97b6; }
+.mix-0 { background: var(--teal); }
+.mix-1 { background: var(--lime); }
+.mix-2 { background: var(--coral); }
+.mix-3 { background: var(--amber); }
+.mix-4 { background: var(--caption); }
+.mix-5 { background: var(--negative); }
 .composition-legend { display: grid; gap: 12px; }
 .composition-legend > div { display: flex; justify-content: space-between; gap: 9px; font-size: .82rem; }
 .composition-legend > div > span { min-width: 0; overflow-wrap: anywhere; }
