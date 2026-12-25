@@ -67,7 +67,7 @@ class AdvisorTests(TestCase):
             self.fail("Should never create a database")
         self.assertFalse(missing.exists())
 
-    def test_dynamic_balance_and_private_profile_only_in_brief(self):
+    def test_brief_reloads_profile_and_balances_between_requests(self):
         profile = self.path.with_suffix(".md")
         profile.write_text("Private test goal", encoding="utf-8")
         before = self.path.read_bytes()
@@ -84,8 +84,17 @@ class AdvisorTests(TestCase):
         with sqlite3.connect(self.path) as writer:
             writer.execute("UPDATE accounts SET current_minor=-2000 WHERE id='b'")
         writer.close()
-        self.assertIn("Net worth $465.00", self.render("brief"))
         self.assertEqual(profile.read_text(), "Private test goal")
+        profile.write_text("Revised test goal", encoding="utf-8")
+        for report in ("profile", "brief", "refresh"):
+            with self.subTest(report=report):
+                current = self.render(report)
+                self.assertIn("Revised test goal", current)
+                self.assertNotIn("Private test goal", current)
+                if report != "profile":
+                    self.assertIn("Net worth $465.00", current)
+                    self.assertNotIn("Net worth $485.00", current)
+        self.assertEqual(profile.read_text(), "Revised test goal")
 
     def test_example_is_never_used_as_personal_data(self):
         self.assertEqual(cli.PROFILE, Path(cli.__file__).resolve().with_name("PROFILE.md"))

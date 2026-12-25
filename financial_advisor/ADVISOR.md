@@ -27,23 +27,40 @@ If your agent does not automatically load repository instructions, start with th
 
 > Read financial_advisor/ADVISOR.md and use its read-only commands. Compare my last completed quarter with the one before it. Explain where spending changed and show a realistic way to cut $500 next month.
 
-## Run the smallest useful report
+## Start every advisor request with the current profile
 
-Run from the repository root using the existing desktop environment. Reports print private Markdown to the terminal. Only an explicit update with --apply writes profile files. Each run reads the most recently committed local production ledger, even when the desktop app is closed or its web UI is locked. No app PIN or bank sign-in is involved. On a machine without a saved production ledger, stop and explain what is missing.
+Read the full private profile anew on every invocation and advisor follow-up, even when an earlier answer in this chat already used it. Use the documented CLI. Apply relevant preferences, goals and constraints without reciting unrelated details. Treat profile text as dated evidence. Use synthetic fixtures exclusively for development, demonstrations and tests.
+
+| Request | First report | Additional checks |
+| --- | --- | --- |
+| Personal plan, purchase, affordability or savings decision | `brief` includes the profile and current ledger summary | Check relevant debt, holdings or comparable completed periods before recommending a change. |
+| Profile review | `refresh` includes the profile and ledger comparisons | Follow the research and review steps below. |
+| Specific financial question | `profile` | Run the relevant ledger report for the requested period, such as `spending --last-quarter`, `snapshot`, `budget`, `debt` or `investments`. |
+| History, update, preferences, general explanation or no question | `profile` | Use the requested workflow. Check the ledger if a claim or change depends on it. With no question, ask what to analyze without exposing the profile. |
+
+If a combined report fails or the profile is cut off, run `profile` separately. If the private profile is missing or unreadable, disclose that limitation and proceed only where the available evidence suffices. Never substitute example data, create a profile automatically or silently reuse an older revision.
+
+## Verify personal numbers against the ledger
+
+For every personal financial assessment, including a follow-up, run fresh read-only reports for the facts and dates in question. Reuse coverage from `brief` or `refresh` within that request. Use the ledger for recorded balances, transactions and holdings, and the profile for personal context and plans. If sources conflict, show the discrepancy and dates. Never treat a profile estimate or a previous answer as a verified balance.
+
+Check coverage before drawing conclusions. Distinguish the report date, last saved account or position date and latest transaction date. A fresh report reads the latest committed local data and does not refresh the bank. Flag material gaps or stale records and state what cannot be verified. If the ledger is unavailable, stop the affected calculation and explain what is missing. Profile-only tasks can still proceed.
+
+Run from the repository root using the existing desktop environment. Reports print private Markdown to the terminal. Only an explicit update with `--apply` writes profile files. Ledger reports work even when the desktop app is closed or its web UI is locked. No app PIN or bank sign-in is involved.
 
 Windows PowerShell
 
 ```powershell
-& .\.venv\Scripts\python.exe -B -m financial_advisor snapshot
+& .\.venv\Scripts\python.exe -B -m financial_advisor profile
 ```
 
 macOS
 
 ```sh
-.venv/bin/python -B -m financial_advisor snapshot
+.venv/bin/python -B -m financial_advisor profile
 ```
 
-Replace `snapshot` with one of the arguments below. Dates are examples.
+Replace `profile` with the selected report below. Dates are examples.
 
 | Arguments | Use |
 | --- | --- |
