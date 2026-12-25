@@ -87,7 +87,6 @@ button.small .glyph { width: 14px; height: 14px; }
 .hero-header h2 { color: var(--muted); }
 .hero-value { display: block; margin-top: 7px; font-size: clamp(1.9rem, 4.1vw, 3.25rem); line-height: 1.02; letter-spacing: -.055em; overflow-wrap: anywhere; }
 .chip { display: inline-block; max-width: 100%; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--muted); font-size: .72rem; }
-.hero-header .chip { flex: 0 0 auto; }
 .welcome { text-align: center; padding: 23px 0; }
 .welcome p { color: var(--muted); font-size: .87rem; margin: 7px 0 14px; }
 .range { display: flex; align-self: flex-end; gap: 2px; margin: 9px 0 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); padding: 3px; }
@@ -120,13 +119,12 @@ button.small .glyph { width: 14px; height: 14px; }
 .balance-summary span { color: var(--muted); font-size: .8rem; }
 .balance-summary strong { font-size: 1.1rem; overflow-wrap: anywhere; }
 .cashflow { display: flex; flex-direction: column; }
-.panel-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--blue-tint); color: var(--blue); }
 .cashflow-value { font-size: clamp(1.65rem, 3vw, 2.35rem); letter-spacing: -.045em; margin-top: 3px; overflow-wrap: anywhere; }
 .cashflow-bars { margin-top: auto; display: grid; gap: 14px; padding-top: 24px; }
 .cashflow-bars > div { display: grid; gap: 7px; }
 .cashflow-bars > div > div { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: .82rem; }
 .cashflow-bars span { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
-.cashflow-bars .glyph { width: 15px; height: 15px; color: var(--bar); }
+.cashflow-bars .glyph { width: 16px; height: 16px; color: currentColor; }
 .flow-spending { --bar: var(--blue); }
 
 .section-heading { margin-bottom: 12px; }
@@ -433,7 +431,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
 }
 @media (max-width: 610px) {
   .hero-header { flex-wrap: wrap; }
-  .hero-header .chip { flex: 0 1 auto; }
   .transaction-fields > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .group-summary { padding: 14px; gap: 10px; }
   .group-accounts { padding-inline: 14px; }

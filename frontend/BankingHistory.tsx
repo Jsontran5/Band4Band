@@ -51,7 +51,7 @@ export function BankingHistory({ ids, measure, request, money, revision, renderC
 }
 
 export function SnapshotGuide({ manual = false, open }: { manual?: boolean; open: () => void }) {
-  return <details className="snapshot-guide"><summary>Snapshots, estimates &amp; adding history</summary>
+  return <details className="snapshot-guide"><summary>How balance history works</summary>
     <p><strong>Snapshots</strong> are saved account values on recorded dates. On Overview, solid lines connect complete saved snapshots even across unrecorded days; incomplete totals are omitted. Lines show the change between observations, not measured daily balances. The latest observation per account is used for each day. A saved provider balance can still be cached; see Accounts for its source and update time.</p>
     <p>New accounts join the snapshot chart from their first recorded date. Earlier points retain the accounts tracked then; additions can create an upward or downward step. An addition point can use cached balances already saved in that snapshot; its tooltip identifies this. Incomplete balances are never treated as zero. Adding a manual account saves a new snapshot automatically; its balance is not copied into old snapshots.</p>
     <p><strong>Banking estimates</strong> reconstruct supported checking, savings and credit-card values from transactions. Dashed lines are approximate and cover banking accounts only. They do not change snapshots, current balances or your ledger.</p>

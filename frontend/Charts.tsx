@@ -5,7 +5,7 @@ import { Icon } from './icons'
 import { groupedAccounts, type GroupAccount } from './accounts'
 import { BankingHistory, SnapshotGuide } from './BankingHistory'
 import { recordedHistory } from './recordedHistory'
-import {dateInPeriod,reportingBounds,type DateBounds,type ReportingSelection} from './reportDates'
+import {reportDateLabel,dateInPeriod,reportingBounds,type DateBounds,type ReportingSelection} from './reportDates'
 import {ReportingPeriod} from './ReportingPeriod'
 
 type Money = (value: number, currency?: string) => string
@@ -66,7 +66,7 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
   })), 160)
   const missing = points.filter(point => point.value_minor === null).length
   return <div className={'balance-chart' + (estimated ? ' estimated-chart' : '') + (values.length === 1 ? ' single-observation' : '')}>
-    <div className="history-legend"><span className={estimated ? 'estimated-line-sample' : 'snapshot-line-sample'} />{estimated ? 'Dashed line · Estimated banking balances' : 'Snapshots · Recorded account balances'}</div>
+    {!connectSnapshots && <div className="history-legend"><span className={estimated ? 'estimated-line-sample' : 'snapshot-line-sample'} />{estimated ? 'Dashed line · Estimated banking balances' : 'Snapshots · Recorded account balances'}</div>}
     {!periodBounds&&<div className="range" aria-label={label + ' period'}>
       {[[1, '1M'], [3, '3M'], [6, '6M'], [12, '1Y'], [0, 'All']].map(([value, text]) =>
         <button key={value} aria-pressed={range === value} onClick={() => setRange(Number(value))}>{text}</button>)}
@@ -79,7 +79,7 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
             : [high, Math.round((high + low) / 2), low].map((value, index) => <span key={index}>{money(value, currency)}</span>)}
         </div>
         <svg {...probe.handlers} className="chart" viewBox="0 0 600 160" preserveAspectRatio="none" role="group" aria-label={label + ' from ' + points[0].date + ' to ' + points.at(-1)!.date}>
-          <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".26" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
+          <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".24" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
           {[18, 80, 142].map(y => <line key={y} x1="12" x2="588" y1={y} y2={y} className="chart-grid" />)}
           {segments.map((segment, index) => {
             const line = segment.map(({ x, y }) => x + ',' + y).join(' ')
@@ -88,7 +88,7 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
                 {!estimated && <polygon points={line + ' ' + segment.at(-1)!.x + ',150 ' + segment[0].x + ',150'} fill={'url(#' + gradient + ')'} />}
                 <polyline points={line} className="chart-line" />
               </>}
-              {segment.filter((_, index) => !estimated || index % Math.max(1, Math.ceil(segment.length / 24)) === 0 || index === segment.length - 1).map(({ x, y, point }) => <circle key={point.date} cx={x} cy={y} r={point.note ? 5 : 3.5} data-tracking-change={point.note ? true : undefined} className="chart-point" {...probe.point(point.date)}>
+              {segment.filter((_, index) => !estimated || index % Math.max(1, Math.ceil(segment.length / 24)) === 0 || index === segment.length - 1).map(({ x, y, point }) => <circle key={point.date} cx={x} cy={y} r={point.note ? 5 : estimated ? 3.5 : 1} data-tracking-change={point.note ? true : undefined} className="chart-point" {...probe.point(point.date)}>
                 <title>{point.date} · {estimated ? 'Estimated ' : 'Snapshot '}{money(point.value_minor!, currency)}{point.note ? ' · ' + point.note : ''}</title>
               </circle>)}
             </g>
@@ -97,10 +97,10 @@ export function Chart({ history, money, currency = 'USD', label = 'Recorded net 
         </svg>
         {probe.readout}
       </div>
-      <div className="chart-caption"><span>{points[0].date}</span><span>{estimated ? 'Estimated banking balances' : 'Recorded balances'} · {currency}</span><span>{points.length > 1 && points.at(-1)!.date}</span></div>
+      <div className="chart-caption"><span>{reportDateLabel(points[0].date)}</span><span>{estimated ? 'Estimated banking balances' : 'Recorded balances'} · {currency}</span><span>{points.length > 1 && reportDateLabel(points.at(-1)!.date)}</span></div>
     </> : <p className="empty">No complete recorded balances in this period.</p>}
     {missing > 0 && <p className="muted chart-gap-note">Missing or incomplete {estimated ? 'banking coverage' : 'balance dates'} leave gaps for this selection. No values are filled in.</p>}
-    {connectSnapshots && <p className="muted chart-gap-note">Lines connect saved snapshots across unrecorded days. Incomplete totals are omitted; no daily balances are filled in.</p>}
+    {connectSnapshots && <p className="muted chart-gap-note">Lines connect complete snapshots. Dates without a saved total are skipped.</p>}
     {history.some(point => point.note) && <p className="muted chart-gap-note">Account additions change the tracked total. Tap an addition point for its saved-balance details.</p>}
   </div>
 }
@@ -164,20 +164,20 @@ export function NetWorth({ accounts, history, mode, request, money, onStart, onS
 
   return <section className="card hero" aria-labelledby="net-worth-title">
     <div className="net-worth-statement">
-    <div className="hero-header">
-      <div><h2 id="net-worth-title">{chartMode === 'net' ? 'Net worth' : chartMode === 'assets' ? 'Assets' : 'Debt'}</h2>
+      <div className="hero-header">
+        <h2 id="net-worth-title">{chartMode === 'net' ? 'Net worth' : chartMode === 'assets' ? 'Assets' : 'Debt'}</h2>
         <strong className="hero-value numeric">{excluded !== null && complete ? money(chartMode === 'assets' ? assets : chartMode === 'debt' ? liabilities : assets - liabilities) : '—'}</strong>
+        <small>Current saved balances · USD</small>
       </div>
-      <span className="chip">USD · Current saved balances</span>
-    </div>
-    <div className="balance-summary">
-      <div><span>Total assets</span><strong className="numeric">{excluded !== null && complete ? money(assets) : '—'}</strong></div>
-      <div><span>Total liabilities</span><strong className="numeric">{excluded !== null && complete ? money(liabilities) : '—'}</strong></div>
+      <div className="balance-summary">
+        <div><span>Total assets</span><strong className="numeric">{excluded !== null && complete ? money(assets) : '—'}</strong></div>
+        <div><span>Total liabilities</span><strong className="numeric">{excluded !== null && complete ? money(liabilities) : '—'}</strong></div>
+      </div>
     </div>
     <div className="hero-controls"><div className="segmented net-worth-modes" aria-label="Balance chart measure">{[['net', 'Net worth'], ['assets', 'Assets'], ['debt', 'Debt']].map(([value, label]) => <button key={value} aria-pressed={chartMode === value} onClick={() => setChartMode(value)}>{label}</button>)}</div>
     {error && <p className="notice" role="alert">{error}{excluded === null && <button className="secondary small" onClick={() => setAttempt(value => value + 1)}>Retry</button>}</p>}
     {eligible.length > 0 && excluded !== null && <div className="account-picker"><Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-      <PopoverTrigger className="account-picker-trigger"><Icon name="chevronDown" />Accounts · {selected.length} of {eligible.length}</PopoverTrigger>
+      <PopoverTrigger className="account-picker-trigger">Accounts · {selected.length} of {eligible.length}<Icon name="chevronDown" /></PopoverTrigger>
       <PopoverContent className="account-options" align="start" sideOffset={8} initialFocus='input[type="search"]'>
         <PopoverTitle>Chart accounts</PopoverTitle>
         <div className="picker-toolbar"><input type="search" aria-label="Search chart accounts" placeholder="Find an account" value={search} onChange={event => setSearch(event.target.value)} />
@@ -205,6 +205,7 @@ export function NetWorth({ accounts, history, mode, request, money, onStart, onS
         <PopoverClose className="secondary small picker-done">Done</PopoverClose>
       </PopoverContent>
     </Popover></div>}
+      {excluded !== null && selected.length > 0 && <div className="net-worth-period"><ReportingPeriod scope="net-worth" value={historyPeriod} month={historyMonth} today={today} onChange={(value,month)=>{setHistoryPeriod(value);setHistoryMonth(month)}}/></div>}
     </div>
     {excluded === null && !error && <p className="muted">Loading chart selection…</p>}
     {excluded !== null && eligible.length === 0 && <div className="welcome">
@@ -214,13 +215,13 @@ export function NetWorth({ accounts, history, mode, request, money, onStart, onS
     </div>}
     {excluded !== null && eligible.length > 0 && selected.length === 0 && <p className="empty">Select an account to view net worth.</p>}
     {selected.length > 0 && !complete && <p className="muted">A selected account has no current balance. Totals are incomplete.</p>}
-    </div>
     {excluded !== null && selected.length > 0 && <div className="net-worth-history">
-      <div className="net-worth-period"><ReportingPeriod scope="net-worth" value={historyPeriod} month={historyMonth} today={today} onChange={(value,month)=>{setHistoryPeriod(value);setHistoryMonth(month)}}/></div>
-      <div className="segmented history-switch" aria-label="Balance history source"><button aria-pressed={historyView === 'snapshots'} onClick={() => setHistoryView('snapshots')}>Snapshots</button>
-        <button disabled={mode === 'personal'} data-help="Estimate past banking balances from saved transactions. Investments and loans are excluded. Manual accounts use recorded balances." aria-pressed={historyView === 'estimates'} onClick={() => setHistoryView('estimates')}>Banking estimates</button></div>
       {historyView === 'snapshots' ? <Chart connectSnapshots periodBounds={periodBounds} history={points} money={money} label={'Recorded ' + (chartMode === 'net' ? 'net worth' : chartMode)} /> : <BankingHistory ids={selected.map(account => account.id)} measure={chartMode} request={request} money={money} revision={revision} renderChart={(points, title) => <Chart periodBounds={periodBounds} history={points} money={money} estimated label={title} />} />}
-      <SnapshotGuide manual={mode === 'personal'} open={onUpdateSnapshots} />
+      <div className="history-footer">
+        <div className="segmented history-switch" aria-label="Balance history source"><button aria-pressed={historyView === 'snapshots'} onClick={() => setHistoryView('snapshots')}>Snapshots</button>
+          <button disabled={mode === 'personal'} data-help="Estimate past banking balances from saved transactions. Investments and loans are excluded. Manual accounts use recorded balances." aria-pressed={historyView === 'estimates'} onClick={() => setHistoryView('estimates')}>Banking estimates</button></div>
+        <SnapshotGuide manual={mode === 'personal'} open={onUpdateSnapshots} />
+      </div>
     </div>}
   </section>
 }

@@ -205,14 +205,14 @@ function CashFlow({ flow, month, drill, includePending, setIncludePending }: {
   const {entries,eligible,pending,pendingIncome,pendingSpending,income,spending,total}=flow
   const magnitude=Math.max(income,Math.abs(spending),1)
   return <section className="card cashflow" aria-labelledby="cashflow-title">
-    <div className="section-heading"><div><h2 id="cashflow-title">Cash flow</h2><small>{month} · USD</small></div><span className="panel-icon"><Icon name="transactions" /></span></div>
+    <div className="section-heading"><div><h2 id="cashflow-title">Cash flow</h2><small>{month} · USD</small></div></div>
     <label className="cashflow-scope"><span className="sr-only">Cash flow activity</span><select aria-label="Cash flow activity" value={includePending?'all':'posted'} onChange={e=>setIncludePending(e.target.value==='all')}><option value="all">Posted + pending</option><option value="posted">Posted only</option></select></label>
-    <button className={'cashflow-total cashflow-value numeric '+(total<0?'negative':total>0?'positive':'')} data-help="Income minus spending for the selected activity status. Pending entries are provisional; they do not become budget funding." onClick={()=>drill(eligible.map(tx=>tx.id),'Cash flow · '+month)}>{money(total)}<small>View transactions →</small></button>
+    <button className={'cashflow-total cashflow-value numeric '+(total<0?'negative':total>0?'positive':'')} data-help="Income minus spending for the selected activity status. Pending entries are provisional; they do not become budget funding." onClick={()=>drill(eligible.map(tx=>tx.id),'Cash flow · '+month)}>{money(total)}<small>View transactions <Icon name="right" /></small></button>
     <div className="cashflow-bars">
       <button className="flow-income cashflow-drill" onClick={()=>drill(eligible.filter(tx=>tx.kind==='income').map(tx=>tx.id),'Income · '+month)}><div><span><Icon name="income" /> Income</span><strong className="numeric">{money(income)}</strong></div><FinanceMeter label="Income relative to the larger period total" max={magnitude} value={income}/></button>
       <button className="flow-spending cashflow-drill" onClick={()=>drill(eligible.filter(tx=>tx.kind!=='income').map(tx=>tx.id),'Spending · '+month)}><div><span><Icon name="expense" /> Spending</span><strong className="numeric">{money(spending)}</strong></div><FinanceMeter label="Net spending relative to the larger period total" max={magnitude} value={Math.abs(spending)}/></button>
     </div>
-    <details className="metric-note"><summary>Posted and pending breakdown</summary><p>Posted cash flow: {money(entries.filter(tx=>!tx.pending).reduce((sum,tx)=>sum+tx.amount_minor*(tx.kind==='expense'?-1:1),0))}. Pending income: {money(pendingIncome)}. Pending net spending: {money(pendingSpending)}. Pending amounts may change; pending income is not assignable budget cash.</p>{!!pending.length&&<button className="secondary small" onClick={()=>drill(pending.map(tx=>tx.id),'Pending cash flow activity · '+month)}>View pending transactions</button>}</details>
+    <details className="metric-note"><summary>Posted and pending totals</summary><p>Posted cash flow: {money(entries.filter(tx=>!tx.pending).reduce((sum,tx)=>sum+tx.amount_minor*(tx.kind==='expense'?-1:1),0))}. Pending income: {money(pendingIncome)}. Pending net spending: {money(pendingSpending)}. Pending amounts may change; pending income is not assignable budget cash.</p>{!!pending.length&&<button className="secondary small" onClick={()=>drill(pending.map(tx=>tx.id),'Pending cash flow activity · '+month)}>View pending transactions</button>}</details>
   </section>
 }
 
@@ -637,13 +637,13 @@ function App({appLock}:{appLock:LockControls}) {
           <Icon name={theme === 'dark' ? 'moon' : 'sun'} /><span className="theme-label">Dark mode</span>
           <span className="switch-track" aria-hidden="true"><SwitchThumb /></span>
         </Switch>
-        <div className="local-status"><i aria-hidden="true" /> {demo?'Demo data':'Local data'}</div>
+        <div className="local-status"><i aria-hidden="true" /> {demo?'Bank access disabled':'Local data'}</div>
       </div>
       </div>
     </header>
     <main id="main-content" tabIndex={-1} data-workspace={unified ? 'all-accounts' : mode} data-page={page}>
       <header className="page-header">
-        <div className="page-title"><h1>{page}</h1>{demo&&<span className="chip demo-mode-badge">Demo · Sample data only</span>}
+        <div className="page-title"><h1>{page}</h1>{demo&&<span className="chip demo-mode-badge">Sample data</span>}
           {!demo && synced && (mode === 'live' || scenario === 'banking') && page !== 'Backup & restore' && <SyncFreshness request={request} revision={revision} open={() => setPage('Bank sync')} />}
         </div>
         <div className="toolbar">
@@ -658,7 +658,7 @@ function App({appLock}:{appLock:LockControls}) {
       <RefreshAll request={request} blocked={startupRunning} visible={!demo && mode === 'live' && (page === 'Accounts' || page === 'Bank sync')} onChanged={() => setRevision(value => value + 1)} />
       {themeError && <p role="alert" className="notice">{themeError}</p>}
       {modeError && <p role="alert" className="notice">{modeError}</p>}
-      {synced && page !== 'Backup & restore' && <details className="workspace-info"><summary><span className="status-dot" />{demo?'Demo data · Local storage':unified ? 'Your data · Local storage' : mode === 'live' ? 'Live data · Local storage' : 'Test data · Sandbox preview'}<span>About this workspace</span></summary><p>{demo?'Fictional sample data stored separately from your finances. Demo edits stay here; bank access is disabled.':unified ? 'Connected and manual accounts share this app. Manage connections in Bank sync and manual records in Accounts.' : mode === 'live' ? 'Real financial data stays separate from Sandbox. Manage connection readiness in Bank sync.' : 'Test accounts, categories, and budgets.'} Spending uses posted activity.</p></details>}
+      {synced && page !== 'Backup & restore' && <details className="workspace-info"><summary><span className="status-dot" />{demo?'Demo · Stored locally':unified ? 'Your data · Local storage' : mode === 'live' ? 'Live data · Local storage' : 'Test data · Sandbox preview'}<span>About this workspace</span></summary><p>{demo?'Fictional sample data stored separately from your finances. Demo edits stay here; bank access is disabled.':unified ? 'Connected and manual accounts share this app. Manage connections in Bank sync and manual records in Accounts.' : mode === 'live' ? 'Real financial data stays separate from Sandbox. Manage connection readiness in Bank sync.' : 'Test accounts, categories, and budgets.'} Spending uses posted activity.</p></details>}
       {synced && page !== 'Backup & restore' && page !== 'Investments' && !!ready?.review_count && <p className="notice">{ready.review_count} credit entries need classification as income, refunds, or transfers before they count toward cash flow.</p>}
       {synced && page !== 'Backup & restore' && !!ready?.missing_balance_count && <p className="notice">{ready.missing_balance_count} accounts have no reported balance and are excluded from net worth.</p>}
       {error && <p role="alert" className="notice">{error} <button className="secondary small" onClick={() => setRevision(value => value + 1)}>Retry</button></p>}

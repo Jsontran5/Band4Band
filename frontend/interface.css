@@ -50,11 +50,14 @@ main:focus { outline: none; }
 .report-transactions { min-width: 0; }
 .report-transactions .section-heading { flex-wrap: wrap; }
 .report-transaction-sort { display: grid; gap: 4px; font-size: .75rem; }
-.cashflow-total { padding: 0; border: 0; background: transparent; text-align: left; border-radius: 6px; }
-.cashflow-total small { display: block; color: var(--muted); font-size: .72rem; letter-spacing: 0; margin-top: 6px; }
+.cashflow-total { padding: 20px 0 0; border: 0; background: transparent; text-align: left; border-radius: 6px; }
+.cashflow-total:not(.positive, .negative) { color: var(--text); }
+.cashflow-total small { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: .8125rem; letter-spacing: 0; margin-top: 4px; }
+.cashflow-total:hover small { color: var(--accent); }
+.cashflow-total .glyph { width: 16px; height: 16px; }
 .cashflow-drill { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px; margin-top: 8px; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius-control); color: var(--text); text-align: left; }
 .cashflow-bars > .cashflow-drill { display: grid; justify-content: stretch; gap: 8px; margin: 0; }
-.cashflow-bars > .cashflow-drill > div { display: flex; justify-content: space-between; gap: 8px; font-size: .8rem; }
+.cashflow-bars > .cashflow-drill > div { display: flex; justify-content: space-between; gap: 8px; font-size: .9375rem; }
 .single-observation .chart { height: 110px; }
 .history-switch { margin-top: 20px; width: fit-content; max-width: 100%; flex-wrap: wrap; }
 .history-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; color: var(--muted); font-size: .73rem; margin: 14px 0; }
@@ -185,12 +188,11 @@ main { max-width: 1570px; padding: 34px clamp(24px, 4vw, 62px) 64px; }
 .overview-grid { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 22px; align-items: start; }
 .hero-header { gap: 12px; }
 .hero-header h2 { color: var(--text); font-size: 1rem; font-weight: 580; }
-.hero-value { font-size: clamp(2.35rem, 4.3vw, 4rem); line-height: 1.1; font-weight: 600; letter-spacing: -.06em; margin-top: 9px; }
+.hero-value { font-size: clamp(2.35rem, 4.3vw, 4rem); line-height: 1.1; font-weight: 500; letter-spacing: -.025em; margin-top: 8px; }
 .chip { border: 0; border-radius: 6px; padding: 4px 7px; font-size: .65rem; font-weight: 500; }
-.hero-header .chip { background: var(--surface); border: 1px solid var(--line); }
-.segmented, .range { border: 0; padding: 3px; gap: 3px; border-radius: 9px; background: var(--field); }
-.segmented button, .range button { font-size: .73rem; font-weight: 500; padding: 6px 10px; border-radius: 6px; }
-.segmented button[aria-pressed="true"], .range button[aria-pressed="true"] { color: var(--text); background: var(--raised); box-shadow: 0 1px 4px #0002; }
+.segmented, .range { border: 0; padding: 4px; gap: 2px; border-radius: 10px; background: var(--raised); }
+.segmented button, .range button { font-size: .8125rem; font-weight: 500; padding: 4px 12px; border-radius: 6px; }
+.segmented button[aria-pressed="true"], .range button[aria-pressed="true"] { color: var(--accent); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
 .view-selector {
   position: relative; display: inline-flex; isolation: isolate; flex-wrap: wrap; max-width: 100%;
   border: 1px solid var(--line); padding: 4px; align-items: stretch;
@@ -205,20 +207,20 @@ main { max-width: 1570px; padding: 34px clamp(24px, 4vw, 62px) 64px; }
 .hero-controls .net-worth-modes, .hero-controls .account-picker { margin: 0; }
 .hero-controls > .notice { flex-basis: 100%; }
 .picker-group legend { font-size: .8rem; }
-.balance-chart { margin-top: 10px; }
-.chart { height: 190px; color: var(--blue); }
-.chart-grid { stroke: var(--line); stroke-dasharray: 2 6; }
-.chart-line { stroke-width: 2.6; }
-.chart-caption { font-size: .67rem; margin-top: 10px; }
-.chart-axis { font-size: .64rem; }
-.chart-gap-note { font-size: .73rem; }
-.balance-summary { padding-top: 17px; margin-top: 9px; gap: 18px; }
-.balance-summary span { font-size: .72rem; }
-.balance-summary strong { font-size: 1.13rem; font-weight: 570; margin-top: 4px; }
-.cashflow { display: flex; flex-direction: column; border-top: 3px solid var(--teal); }
-.cashflow > h2 { font-size: .88rem; }
-.cashflow-value { font-weight: 600; letter-spacing: -.045em; font-size: clamp(1.8rem, 3.2vw, 2.8rem); }
-.cashflow-bars { margin-top: auto; padding-top: 22px; gap: 10px; }
+.balance-chart { margin-top: 16px; }
+.chart { height: 192px; color: var(--accent); }
+.chart-grid { stroke: var(--line); stroke-dasharray: 3 5; }
+.chart-line { stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.balance-chart:not(.estimated-chart) .chart-point:not([data-tracking-change]) { stroke: currentColor; stroke-width: 5; }
+.balance-chart .chart-point:is(:focus-visible, [aria-pressed=true]) { outline-color: var(--accent); }
+.chart-caption, .chart-axis { font-size: .75rem; color: var(--caption); }
+.chart-axis { padding-block: 12px; }
+.chart-caption { margin: 4px 0 8px; }
+.chart-gap-note { color: var(--caption); font-size: .75rem; margin-bottom: 0; }
+.balance-summary span { font-size: .8125rem; }
+.balance-summary strong { font-size: 1.25rem; font-weight: 500; }
+.cashflow-value { font-weight: 500; letter-spacing: -.02em; line-height: 1.15; font-size: clamp(1.75rem, 2.5vw, 2.5rem); }
+.cashflow-bars { gap: 12px; padding-bottom: 20px; }
 .flow-income { --bar: var(--positive); }
 .flow-spending { --bar: var(--accent); }
 progress { height: 7px; --bar: var(--accent); }
@@ -471,11 +473,9 @@ dialog button.primary, dialog button.secondary, dialog button.danger { white-spa
   .card { padding: 16px; border-radius: 16px; }
   .overview-grid, .dashboard-grid, .analytics-grid, .investment-overview { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .hero-value { font-size: 2.4rem; }
-  .hero-header .chip { font-size: .57rem; }
   .hero-header { flex-wrap: wrap; }
   .chart { height: 170px; }
-  .cashflow-value { font-weight: 550; letter-spacing: -.04em; font-size: 2rem; }
-  .cashflow-bars { padding-top: 25px; gap: 20px; }
+  .cashflow-value { font-size: 2rem; }
   .section-heading { margin-bottom: 18px; gap: 12px; }
   .section-heading h2 { font-size: 1.05rem; }
   .home-spend-value { margin-bottom: 15px; }
