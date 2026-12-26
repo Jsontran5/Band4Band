@@ -13,10 +13,30 @@ A local-first personal finance app for tracking accounts, transactions, budgets,
 - **Category management:** create, edit, group, archive, restore, merge, or delete unused categories in one hub.
 - **Investments:** holdings grouped by account, shares/units, allocation, broker-reported values, basis-derived average cost, unrealized gains/losses, position weights, per-holding transaction history, and a currency-separated cash flow view for money added/withdrawn, dividends and interest. Investment history defaults to all saved dates with its own period control.
 - **Debt:** manual loan and credit-card balances, interest rates, repayment details, and notes.
+- **[Personal advisor](#personal-advisor)** helps you compare financial decisions using your saved balances, spending, and goals.
 - **History:** recorded balance snapshots and separately labeled banking estimates. New accounts join the graph without erasing earlier history.
 - **Local backups:** backup previews, restore tools, and optional startup backup/sync/snapshot maintenance.
 - **Optional app PIN:** startup lock and a manual Lock app button, with no inactivity timeout.
 - **Interface:** light and dark themes, responsive navigation, keyboard support, tooltips, and page help.
+
+## Personal advisor
+
+**“Can I afford to move out this summer and still save for a trip?”**
+
+Ask in plain English. The advisor can use your recent spending to estimate what you'd have left each month, compare rent options, and show how each one changes your savings timeline. It flags missing or outdated numbers so you know which estimates to double-check.
+
+After [local setup](#run-locally), open this repository in Codex and start your question with `$advisor`. In Claude Code or Antigravity, use `/advisor`.
+
+| What you're deciding | Try asking |
+| --- | --- |
+| Spending | `$advisor Where did I spend more last quarter, and what could I cut without giving up dinners with friends?` |
+| Debt | `$advisor If I pay off my loan today, how much interest would I save and how many months of expenses would I have left?` |
+| Retirement | `$advisor How would raising my 401(k) contribution from 6% to 10% change each paycheck?` |
+| Investing | `$advisor How much of my portfolio is in one company, and how could I spread out future contributions?` |
+
+To personalize answers, copy the [example profile](financial_advisor/PROFILE.example.md) to `financial_advisor/PROFILE.md` and add your goals, benefits, and living costs. See the [advisor guide](financial_advisor/ADVISOR.md) for profile updates and history.
+
+**Privacy** — The advisor reads saved production data, even in demo mode. It can't change your ledger, sync banks, or move money. Profile edits require your approval. Reports run locally, but your AI agent may send their contents to its model provider.
 
 ## Run locally
 
